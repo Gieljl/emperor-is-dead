@@ -37,7 +37,7 @@ export function Game({ theme, start }: { theme: Theme; start?: Saved | null }) {
 }
 
 /** How long the computer waits before it moves, so that its move can be followed. */
-export const pace = { think: 900 };
+export const pace = { think: 900, settle: 1100 };
 
 /** The card in hand and what was tapped for it so far. */
 interface Sel {
@@ -48,7 +48,8 @@ interface Sel {
   summon: Summon | null;
 }
 
-type Popup = null | "menu" | "pass" | "struggle" | "leave";
+/** "settle": a power struggle is being shown on the map, and its popup comes after it. */
+type Popup = null | "menu" | "pass" | "settle" | "struggle" | "leave";
 
 function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void }) {
   const states = React.useMemo(() => replay(saved), [saved]);
@@ -81,8 +82,16 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
     const next = applyMove(live, m);
     onChange({ ...saved, moves: [...saved.moves, m] });
     setSel(null);
-    setPopup(next.events.some((e) => e.t === "struggle") && !next.result ? "struggle" : null);
+    const struggle = next.events.some((e) => e.t === "struggle") && !next.result;
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setPopup(!struggle ? null : pace.settle > 0 && !still ? "settle" : "struggle");
   };
+  // The map shows the struggle first: the disc falls and the followers leave. Then the popup tells how it went.
+  React.useEffect(() => {
+    if (popup !== "settle") return;
+    const timer = setTimeout(() => setPopup((p) => (p === "settle" ? "struggle" : p)), pace.settle);
+    return () => clearTimeout(timer);
+  }, [popup]);
   // The computer moves when it is its turn and nothing else asks for attention.
   const computer = live.result ? null : (saved.computers?.[seat] ?? null);
   const commitRef = React.useRef(commit);
@@ -113,8 +122,13 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
 
   const choices: Pick[] = looking || !sel || move ? [] : effect ? summons.map((s) => ({ k: "piece", ...s })) : step!.choices;
   const chosen: Pick[] = sel && !effect ? sel.picks : [];
+  const struggle = live.events.find((e) => e.t === "struggle");
+  /** The map is showing a power struggle: nothing is asked until it has. */
+  const settling = popup === "settle";
   const prompt = looking
     ? `Looking back: ${back === 0 ? "the start of the game" : `move ${back} of ${states.length - 1}`}.`
+    : settling && struggle?.t === "struggle"
+      ? struggleText(theme, struggle.region, struggle.result)
     : live.result
       ? ""
       : !sel
@@ -129,7 +143,6 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
             ? `${effect.t === "none" ? `${theme.cards[sel.card].name} has no effect now. ` : ""}Choose a follower to summon to your court.`
             : promptText(theme, live, sel.card, sel.picks, step!.choices);
 
-  const struggle = live.events.find((e) => e.t === "struggle");
   const last = live.events.filter((e) => e.t !== "end").map((e) => eventText(theme, names, e, live));
 
   return (
@@ -167,7 +180,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
               <p className="prompt" data-prompt aria-live="polite">
                 {prompt}
               </p>
-              {!looking && !sel && !computer && (
+              {!looking && !sel && !computer && !settling && (
                 <button className="btn" onClick={pass} data-pass>
                   Pass
                 </button>
@@ -199,7 +212,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
                   </button>
                 </div>
               </div>
-            ) : computer ? null : (
+            ) : computer || settling ? null : (
               <div className="hand" data-hand>
                 {live.players[seat].hand.map((card, i) => (
                   <button key={i} className="card" onClick={() => setSel({ index: i, card, picks: [], summon: null })} data-card={card}>
@@ -288,12 +301,18 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
 /** Each player's court: followers per faction, complete sets, and cards left. */
 function Courts({ theme, state, names, seats, turn }: { theme: Theme; state: GameState; names: string[]; seats: number[]; turn: number }) {
   const teams = teamsOf(state);
+  // Who passed since the last card: the seats before the one to move.
+  const n = state.players.length;
+  const passed = (i: number) => !state.result && Array.from({ length: state.passes }, (_, k) => (((state.turn - 1 - k) % n) + n) % n).includes(i);
+  const begun = React.useRef(false);
+  React.useEffect(() => void (begun.current = true), []);
   return (
     <ul className="courts" aria-label="The courts">
       {seats.map((i) => [i, state.players[i]] as const).map(([i, p]) => (
-        <li key={i} className={i === turn ? "court court-turn" : "court"} data-court={i}>
+        <li key={i} className={`court${i === turn ? " court-turn" : ""}${passed(i) ? " court-passed" : ""}`} data-court={i} data-passed={passed(i) ? "" : undefined}>
           <span className="court-name">
             {names[i]}
+            {passed(i) && <span className="sr"> passed</span>}
             {teams.length < names.length && <small> team {teams.findIndex((t) => t.includes(i)) + 1}</small>}
           </span>
           <small className="court-cards">
@@ -302,7 +321,7 @@ function Courts({ theme, state, names, seats, turn }: { theme: Theme; state: Gam
           <span className="court-row">
             {FACTIONS.map((f) => (
               <span key={f} className="court-n" aria-label={`${p.court[f]} ${theme.factions[f].name}`}>
-                <PieceIcon theme={theme} faction={f} /> {p.court[f]}
+                <PieceIcon theme={theme} faction={f} /> <Arrived key={p.court[f]} n={p.court[f]} moving={begun.current} />
               </span>
             ))}
           </span>
@@ -310,6 +329,12 @@ function Courts({ theme, state, names, seats, turn }: { theme: Theme; state: Gam
       ))}
     </ul>
   );
+}
+
+/** A number of followers in a court. One that has just changed shows it when the follower arrives. */
+function Arrived({ n, moving }: { n: number; moving: boolean }) {
+  const [fresh] = React.useState(moving);
+  return <span className={fresh ? "court-new" : undefined}>{n}</span>;
 }
 
 /** The end takes the place of the hand, so the map stays in view. */
