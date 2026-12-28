@@ -208,7 +208,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
           </g>
         </g>
       ))}
-      {shown.pieces.map((p) => {
+      {shown.pieces.map((p, i) => {
         const pick: Pick = { k: "piece", region: p.region, faction: p.faction };
         const open = can(pick);
         // Of followers that are alike in a region, one is the chosen one: the first.
@@ -221,8 +221,8 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
               <circle r={STEP / 2} fill="transparent" />
               {taken && <circle r={STEP / 2 + 1} cy="3" className="ring-chosen" />}
               {/* A follower that can be chosen has come up off the board: its shadow stays behind. */}
-              {(open || taken) && <ellipse rx="18" ry="12" cx="7" cy="13" className="piece-shade" />}
-              <g className={taken ? "piece-body piece-taken" : open ? "piece-body piece-up" : "piece-body"}>
+              {(open || taken) && <ellipse rx="18" ry="12" cx="9" cy="16" className="piece-shade" />}
+              <g className={taken ? "piece-body piece-taken" : open ? "piece-body piece-up" : "piece-body"} style={open ? { animationDelay: `${-((i * 370) % 2600)}ms` } : undefined}>
                 <g transform={`rotate(${p.turn})`}>
                   <Block theme={theme} faction={p.faction} />
                 </g>

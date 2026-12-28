@@ -42,6 +42,8 @@
   --swap: 1150ms;
   /* The dashed line round what can be chosen: from one dash to the next. */
   --march: 2600ms;
+  /* A follower that can be chosen, from one side to the other. */
+  --sway: 1300ms;
   --tap: 44px;
   /* The logo over the name at the start. */
   --logo: 96px;

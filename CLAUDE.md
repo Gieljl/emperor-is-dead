@@ -21,7 +21,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
 - **On the map a dashed edge can be chosen, a solid one is chosen.** The owner chose on 28 December 2026 how it shows (`Board.tsx`):
   - What cannot be chosen is dark. What can has come up off the board, with its shadow beside it.
   - A region that can be chosen has a dashed line in the colour of the spice (`--sand`) on a dark band inside its edge, going slowly round. No black and white line.
-  - A follower that can be chosen has no ring round it: it has come up, and the others are dark.
+  - A follower that can be chosen has no ring round it: it hangs over the board and sways a little, and the others are dark.
   - A tap on a follower chooses it at once. A tap on its region brings the region near, large; a tap beside it puts the whole map back.
 - **A shape as well as a colour** tells the factions apart.
 - Letters have a contrast of at least 4.5 to 1 on what they stand on.

@@ -104,16 +104,17 @@ button, input { font: inherit; color: inherit; }
 @keyframes round-under { 50% { transform: translateX(-40px) scale(1.12); } }
 @media (prefers-reduced-motion: reduce) {
   .piece, .round, .court, .zoom-glide, .piece-body { transition: none; }
-  .edge-dash, .round-open, .edge-shade { animation: none; }
+  .edge-dash, .round-open, .edge-shade, .piece-up { animation: none; }
   .piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-new { animation-duration: 1ms; animation-delay: 0s; }
 }
 /* A follower or disc that cannot be chosen lets a tap through to its region. */
 .piece:not(.piece-choice), .disc { pointer-events: none; }
 .piece-choice { cursor: pointer; }
-/* A follower that can be chosen has come up off the board, and the others are dark. The chosen one is higher, over a solid ring. */
+/* A follower that can be chosen hangs over the board and sways a little, each at its own moment, and the others are dark. The chosen one is higher and still, over a solid ring. */
 .piece-body { transition: transform var(--slide) ease; }
-.piece-up { transform: translateY(-12px); }
-.piece-taken { transform: translateY(-18px); }
+.piece-up { transform: translateY(-17px); animation: sway var(--sway) ease-in-out infinite alternate; }
+.piece-taken { transform: translateY(-24px); }
+@keyframes sway { from { transform: translateY(-15px) rotate(-5deg); } to { transform: translateY(-20px) rotate(5deg); } }
 .piece-shade { fill: var(--shade); }
 .piece-rest { filter: brightness(0.5); }
 .ring-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--sand); stroke-width: 5px; }
