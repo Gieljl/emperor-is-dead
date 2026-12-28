@@ -2,7 +2,7 @@ import * as React from "react";
 import { FACTIONS, Faction, HOME, REGIONS, RegionId } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
-import { GROUND, LANDING, NIGHT, PALE, PIECE, STORE, groundMarkup, inStore, regionPath } from "./map/draw";
+import { GROUND, LANDING, NIGHT, PALE, PIECE, STORE, groundMarkup, inStore, regionPath, shapeOf } from "./map/draw";
 import { STEP } from "./map/places";
 import { Block, SLANT } from "./pieces";
 import { Scene, between, laidOut, moved } from "./play/scene";
@@ -20,6 +20,8 @@ const BELOW = 130;
 export const BOARD_ASPECT = (ARRAKIS.size[0] + 2 * BESIDE) / (ARRAKIS.size[1] + ABOVE + BELOW);
 /** How long a card is shown on the map before its follower goes to the court. Tests set it to 0. */
 export const tempo = { card: 1200 };
+/** Beside a region that is near: the table as far as a screen may show it round the board. */
+const FAR = 4000;
 /** A region that can be chosen has come up off the board: its shadow falls this far beside it. */
 const SHADE = [10, 16];
 /** A decided region's disc lies this far under its name. */
@@ -134,11 +136,16 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back, suppl
   React.useEffect(() => void (was.current = view.order));
   const line = shown.pieces.find((p) => p.slid && p.from);
 
+  /** How wide and high a region is, as parts of the board. */
+  const roomOf = (r: RegionId): [number, number] => {
+    const [xs, ys] = [shapeOf(r).map((p) => p[0]), shapeOf(r).map((p) => p[1])];
+    return [(Math.max(...xs) - Math.min(...xs)) / (w + 2 * BESIDE), (Math.max(...ys) - Math.min(...ys)) / (h + ABOVE + BELOW)];
+  };
   const bring = (r: RegionId) => {
     const lie = shown.pieces.filter((p) => p.region === r && can({ k: "piece", region: r, faction: p.faction }));
     const mid = (of: (p: (typeof lie)[number]) => number) => (Math.min(...lie.map(of)) + Math.max(...lie.map(of))) / 2;
     setNear(r);
-    zoom?.to((mid((p) => p.x) + BESIDE) / (w + 2 * BESIDE), (mid((p) => p.y) + ABOVE) / (h + ABOVE + BELOW), STEP / (w + 2 * BESIDE));
+    zoom?.to((mid((p) => p.x) + BESIDE) / (w + 2 * BESIDE), (mid((p) => p.y) + ABOVE) / (h + ABOVE + BELOW), STEP / (w + 2 * BESIDE), roomOf(r), () => setNear(null));
   };
   const asked = choices.length > 0;
   // Of followers that are alike in a region, the chosen one is the one that was tapped.
@@ -186,7 +193,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back, suppl
       {now && <path d={regionPath(now)} className="edge-now-under" />}
       {now && <path d={regionPath(now)} className="edge-now" />}
       {/* While a region is near, a tap beside it puts the whole map back. */}
-      {near !== null && <rect x={-BESIDE} y={-ABOVE} width={w + 2 * BESIDE} height={h + ABOVE + BELOW} className="away" data-away onClick={release} />}
+      {near !== null && <rect x={-FAR} y={-FAR} width={w + 2 * FAR} height={h + 2 * FAR} className="away" data-away onClick={release} />}
       {REGIONS.filter(up).map((r) => (
         <g key={r} clipPath={`url(#beside-${r})`}>
           <path d={regionPath(r)} className="edge-shade" transform={`translate(${SHADE})`} />
@@ -212,7 +219,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back, suppl
                 <path d={regionPath(r)} className="edge-dash" />
               </g>
             )}
-            {pieceAsked && holds(r) && (near === r ? <path d={regionPath(r)} className="edge-held" /> : near === null && <path d={regionPath(r)} className="edge-near" data-near={r} aria-label={`${theme.regions[r]}, nearer`} {...press(pick)} onClick={() => bring(r)} onKeyDown={(e) => e.key === "Enter" && bring(r)} />)}
+            {pieceAsked && holds(r) && (near === r ? <path key="held" d={regionPath(r)} className="edge-held" data-held={r} /> : near === null && <path key="near" d={regionPath(r)} className="edge-near" data-near={r} aria-label={`${theme.regions[r]}, nearer`} {...press(pick)} onClick={() => bring(r)} onKeyDown={(e) => e.key === "Enter" && bring(r)} />)}
             <text x={x} y={y + 12} className="region-name" data-name={r} fill={GROUND[r].ink}>
               {theme.regions[r]}
             </text>

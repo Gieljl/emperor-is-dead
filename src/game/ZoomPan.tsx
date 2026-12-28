@@ -2,14 +2,20 @@ import * as React from "react";
 import { Sign } from "./pieces";
 
 const MAX = 5;
+/** A place that is brought near may come nearer than that, on a small screen, until a finger fits. */
+const NEAR = 9;
+/** What is brought near takes at most this part of the box: the rest is table, to tap beside it. */
+const BESIDE = 0.8;
 /** What is brought nearer is at least this large on the screen: a finger's width. */
 const FINGER = 44;
 
 /**
  * For what lies in the box: bring a place nearer, and put the view back as it was.
- * `to` takes the place and the size of a thing there, as parts of the content's width and height.
+ * `to` takes the place and the size of a thing there and the room round it that stays in view with
+ * the table beside it, as parts of the content's width and height, and what to do when the whole
+ * map is asked for with the button instead.
  */
-export const ZoomTo = React.createContext<{ to: (x: number, y: number, size: number) => void; back: () => void } | null>(null);
+export const ZoomTo = React.createContext<{ to: (x: number, y: number, size: number, room: [number, number], left?: () => void) => void; back: () => void } | null>(null);
 
 /**
  * A box whose content can be dragged and zoomed: a finger or the mouse drags,
@@ -27,11 +33,13 @@ export function ZoomPan({ aspect, children }: { aspect: number; children: React.
   const travel = React.useRef(0);
   const settle = React.useRef(0);
   const [whole, setWhole] = React.useState(true);
+  /** The view before a place was brought nearer. */
+  const away = React.useRef<{ k: number; x: number; y: number } | null>(null);
 
   const apply = React.useCallback((moving = false) => {
     const { w, h, cw, ch } = size.current;
     const v = view.current;
-    v.k = Math.min(MAX, Math.max(1, v.k));
+    v.k = Math.min(away.current ? NEAR : MAX, Math.max(1, v.k));
     const fit = (box: number, content: number, at: number) => (content <= box ? (box - content) / 2 : Math.min(0, Math.max(box - content, at)));
     v.x = fit(w, cw * v.k, v.x);
     v.y = fit(h, ch * v.k, v.y);
@@ -90,8 +98,6 @@ export function ZoomPan({ aspect, children }: { aspect: number; children: React.
     const r = box.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
-  /** The view before a place was brought nearer. */
-  const away = React.useRef<{ k: number; x: number; y: number } | null>(null);
   const glide = () => {
     const el = layer.current;
     if (!el) return;
@@ -100,12 +106,16 @@ export function ZoomPan({ aspect, children }: { aspect: number; children: React.
     gliding.current = window.setTimeout(() => el.classList.remove("zoom-glide"), 600);
   };
   const gliding = React.useRef(0);
+  const leave = React.useRef<(() => void) | undefined>(undefined);
   const zoomTo = React.useMemo(
     () => ({
-      to: (x: number, y: number, part: number) => {
+      to: (x: number, y: number, part: number, room: [number, number], left?: () => void) => {
+        leave.current = left;
         const { w, h, cw, ch } = size.current;
         away.current ??= { ...view.current };
-        const k = Math.min(MAX, Math.max(view.current.k, FINGER / (part * cw)));
+        // As near as a finger needs, and no nearer than leaves table to tap beside it.
+        const fits = Math.min((BESIDE * w) / (room[0] * cw), (BESIDE * h) / (room[1] * ch));
+        const k = Math.min(NEAR, Math.max(view.current.k, Math.min(FINGER / (part * cw), fits)));
         view.current = { k, x: w / 2 - x * cw * k, y: h / 2 - y * ch * k };
         glide();
         apply();
@@ -184,6 +194,9 @@ export function ZoomPan({ aspect, children }: { aspect: number; children: React.
         <button
           className="btn btn-icon"
           onClick={() => {
+            // A place that was brought near is let go of too.
+            away.current = null;
+            leave.current?.();
             view.current = { k: 1, x: 0, y: 0 };
             apply(true);
           }}

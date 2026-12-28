@@ -104,8 +104,13 @@ describe("the game on screen", () => {
     click($(".edge-near"));
     expect($(".board")!.dataset.near).toBe(region);
     expect(all(".edge-near")).toHaveLength(0);
+    // A tap in the region that is near, where no follower lies, changes nothing: the card stays up.
+    click($(".edge-held"));
+    expect($(".board")!.dataset.near).toBe(region);
+    expect($("[data-prompt]")!.textContent).toBe("Choose a follower to move.");
     click($("[data-away]"));
     expect($(".board")!.dataset.near).toBeUndefined();
+    expect($("[data-prompt]")!.textContent).toBe("Choose a follower to move.");
     // A follower chosen in a region that is near puts the map back too.
     click($(".edge-near"));
     click($(`[data-piece^="${region}:"].piece-choice`));
