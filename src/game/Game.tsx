@@ -16,6 +16,8 @@ import { storyOf } from "./play/story";
 import { Rulebook } from "./Rulebook";
 import { Saved, loadSaved, replay, storeSaved } from "./saved";
 import { Setup } from "./Setup";
+import { WhatsNew } from "./WhatsNew";
+import { Release, latestReleases, markNewsSeen, newsOnOpening } from "./whatsNew";
 import { leaderText, promptText, resultText, struggleText } from "./text";
 import { Theme } from "./themes/theme";
 import { ZoomPan } from "./ZoomPan";
@@ -54,14 +56,20 @@ export function Game({ theme, start }: { theme: Theme; start?: Saved | null }) {
   React.useEffect(() => {
     if (keep) tidyInvite();
   }, [keep]);
+  /** What's new: what this device has not seen, once at the opening, unless the page was opened for a game online. */
+  const [news, setNews] = React.useState<Release[]>(() => (keep ? newsOnOpening(online !== null) : []));
+  React.useEffect(() => {
+    if (news.length) markNewsSeen();
+  }, [news]);
   const onRules = () => setRules(true);
+  const onNews = () => setNews(latestReleases());
   const lobby = () => setOnline({ at: "lobby" });
   const open = (entry: OnlineEntry) => setOnline({ at: "game", entry });
   return (
     <>
       <Woods theme={theme} />
       {online?.at === "game" ? (
-        <OnlineGame key={online.entry.id} theme={theme} entry={online.entry} onLeave={lobby} onOpen={open} onRules={onRules} />
+        <OnlineGame key={online.entry.id} theme={theme} entry={online.entry} onLeave={lobby} onOpen={open} onRules={onRules} onNews={onNews} />
       ) : online?.at === "take" ? (
         <Take id={online.id} seatKey={online.key} onOpen={open} onBack={() => setOnline(null)} />
       ) : online?.at === "join" ? (
@@ -69,11 +77,12 @@ export function Game({ theme, start }: { theme: Theme; start?: Saved | null }) {
       ) : online?.at === "lobby" ? (
         <Lobby onOpen={open} onJoin={(id, invite) => setOnline(findGame(id) ? { at: "game", entry: findGame(id)! } : { at: "join", id, invite })} onBack={() => setOnline(null)} />
       ) : saved ? (
-        <Table theme={theme} saved={saved} onChange={setSaved} onRules={onRules} onOnline={lobby} />
+        <Table theme={theme} saved={saved} onChange={setSaved} onRules={onRules} onNews={onNews} onOnline={lobby} />
       ) : (
-        <Setup theme={theme} onStart={setSaved} onRules={onRules} onOnline={lobby} onOpen={open} />
+        <Setup theme={theme} onStart={setSaved} onRules={onRules} onNews={onNews} onOnline={lobby} onOpen={open} />
       )}
       {rules && <Rulebook theme={theme} onClose={() => setRules(false)} />}
+      {news.length > 0 && !rules && <WhatsNew news={news} onClose={() => setNews([])} />}
       <NewVersion />
     </>
   );
@@ -151,7 +160,7 @@ function Take({ id, seatKey, onOpen, onBack }: { id: string; seatKey: string; on
 }
 
 /** An online game: the invite while it waits for a friend, then the table. */
-function OnlineGame({ theme, entry, onLeave, onOpen, onRules }: { theme: Theme; entry: OnlineEntry; onLeave: () => void; onOpen: (entry: OnlineEntry) => void; onRules: () => void }) {
+function OnlineGame({ theme, entry, onLeave, onOpen, onRules, onNews }: { theme: Theme; entry: OnlineEntry; onLeave: () => void; onOpen: (entry: OnlineEntry) => void; onRules: () => void; onNews: () => void }) {
   const game = useOnlineGame(entry);
   const [panel, setPanel] = React.useState<null | "chat" | "handover">(null);
   const [seen, setSeen] = React.useState(() => findGame(entry.id)?.chatSeen ?? 0);
@@ -187,14 +196,14 @@ function OnlineGame({ theme, entry, onLeave, onOpen, onRules }: { theme: Theme; 
   };
   return (
     <>
-      <Table theme={theme} saved={saved} onChange={() => undefined} onRules={onRules} online={seat} />
+      <Table theme={theme} saved={saved} onChange={() => undefined} onRules={onRules} onNews={onNews} online={seat} />
       {panel === "chat" && <Chat view={view} names={saved.names} busy={game.busy} onSay={game.say} onClose={() => (setSeen(lastChat(view)), setPanel(null))} />}
       {panel === "handover" && <Handover entry={entry} onClose={() => setPanel(null)} />}
     </>
   );
 }
 
-function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void; onOnline?: () => void; online?: OnlineSeat }) {
+function Table({ theme, saved, onChange, onRules, onNews, onOnline, online }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void; onNews: () => void; onOnline?: () => void; online?: OnlineSeat }) {
   const states = React.useMemo(() => replay(saved), [saved]);
   const live = states.at(-1)!;
   const names = saved.names;
@@ -552,6 +561,9 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
           <div className="menu">
             <button className="btn" onClick={() => (setPopup(null), onRules())}>
               How to play
+            </button>
+            <button className="btn" onClick={() => (setPopup(null), onNews())} data-news>
+              What's new
             </button>
             {!online && (
               <button

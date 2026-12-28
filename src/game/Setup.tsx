@@ -19,7 +19,7 @@ const storedNames = (): string[] => {
 };
 
 /** The start: how many play on this device, and what they are called. */
-export function Setup({ theme, onStart, onRules, onOnline, onOpen }: { theme: Theme; onStart: (saved: Saved) => void; onRules: () => void; onOnline: () => void; onOpen: (entry: OnlineEntry) => void }) {
+export function Setup({ theme, onStart, onRules, onNews, onOnline, onOpen }: { theme: Theme; onStart: (saved: Saved) => void; onRules: () => void; onNews: () => void; onOnline: () => void; onOpen: (entry: OnlineEntry) => void }) {
   const [games, forget] = useGames();
   const [count, setCount] = React.useState(2);
   const [names, setNames] = React.useState(() => [0, 1, 2, 3].map((i) => storedNames()[i] ?? ""));
@@ -83,6 +83,9 @@ export function Setup({ theme, onStart, onRules, onOnline, onOpen }: { theme: Th
         )}
         <button className="btn" onClick={onRules}>
           How to play
+        </button>
+        <button className="btn" onClick={onNews} data-news>
+          What's new
         </button>
         {!isStandalone() && (
           <button className="btn" onClick={() => setInstall(true)} data-install-guide>

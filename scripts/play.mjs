@@ -190,7 +190,7 @@ async function play(browser, screen) {
   await page.close();
 }
 
-// The start: the notice of a new version, and the guide to the Home Screen.
+// The start: the notice of a new version, the guide to the Home Screen, and What's new.
 async function start(browser, screen) {
   const page = await browser.newPage({ viewport: { width: screen.width, height: screen.height }, hasTouch: screen.name !== "computer", deviceScaleFactor: shots ? 2 : 1 });
   const errors = [];
@@ -224,6 +224,20 @@ async function start(browser, screen) {
   await page.goto(`${url}?fresh=1`);
   await page.locator("[data-start]").waitFor();
   if (new URL(page.url()).search) throw new Error(`${screen.name}: the address kept ${new URL(page.url()).search}`);
+  // What's new: a new player reads it from the start; one who was here before the update gets it once, at the opening.
+  if (await page.locator(".popup").count()) throw new Error(`${screen.name}: a new player got a popup at the start`);
+  await page.locator("[data-news]").click();
+  await fits("What's new");
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.evaluate(() => (localStorage.clear(), localStorage.setItem("emperor:names", "[]")));
+  await page.reload();
+  await page.locator("[data-release]").first().waitFor();
+  await fits("What's new at the opening");
+  await shot("0-whats-new");
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.reload();
+  await page.locator("[data-start]").waitFor();
+  if (await page.locator(".popup").count()) throw new Error(`${screen.name}: What's new came a second time`);
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector("link[rel=manifest]").href)).json());
   for (const icon of manifest.icons) if (!(await fetch(new URL(icon.src, url)).then((r) => r.ok))) throw new Error(`no ${icon.src}`);
   if (errors.length) throw new Error(`${screen.name}: ${errors.join("; ")}`);
