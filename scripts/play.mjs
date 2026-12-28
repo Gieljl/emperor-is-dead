@@ -11,10 +11,11 @@ const PORT = 4179;
 const url = `http://localhost:${PORT}/emperor-is-dead/`;
 const server = spawn("node_modules/.bin/vite", ["preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
 const SCREENS = [
-  { name: "phone", width: 360, height: 740, players: 2 },
-  { name: "narrow", width: 320, height: 568, players: 3 },
-  { name: "landscape", width: 740, height: 360, players: 2 },
-  { name: "computer", width: 1280, height: 800, players: 4 },
+  // `against` is who plays the other seats: people on the same device, or the computer at a level.
+  { name: "phone", width: 360, height: 740, players: 2, against: "hard" },
+  { name: "narrow", width: 320, height: 568, players: 3, against: "" },
+  { name: "landscape", width: 740, height: 360, players: 2, against: "" },
+  { name: "computer", width: 1280, height: 800, players: 4, against: "normal" },
 ];
 
 let seed = 7;
@@ -29,12 +30,15 @@ async function play(browser, screen) {
   const shot = async (name) => shots && (await page.screenshot({ path: `shots/${screen.name}-${name}.png` }));
   await page.goto(url);
   await page.getByRole("radio", { name: `${screen.players} players` }).click();
+  for (let i = 1; i < screen.players; i++) await page.locator(`[data-kind="${i}"]`).selectOption(screen.against);
   await shot("1-start");
   await page.locator("[data-start]").click();
   await shot("2-first-turn");
   let moves = 0;
   let half = false;
   for (; moves < 200; moves++) {
+    // The computer may be thinking: wait until the screen asks for something again.
+    await page.locator("[data-end], [data-struggle-ok], [data-pass]").first().waitFor();
     if (await page.locator("[data-end]").count()) break;
     if (await page.locator("[data-struggle-ok]").count()) {
       if (moves > 6 && !half) await shot("4-struggle");
@@ -81,7 +85,7 @@ async function play(browser, screen) {
   await page.locator("[data-new]").click();
   await page.locator("[data-start]").waitFor();
   if (errors.length) throw new Error(`${screen.name}: ${errors.join("; ")}`);
-  console.log(`${screen.name}: ${screen.players} players, ${moves} turns. ${end.split("\n")[0]}`);
+  console.log(`${screen.name}: ${screen.players} players${screen.against ? ` against the computer (${screen.against})` : ""}, ${moves} turns. ${end.split("\n")[0]}`);
   await page.close();
 }
 

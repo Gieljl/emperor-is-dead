@@ -1,4 +1,5 @@
 import * as React from "react";
+import { chooseMove } from "./ai/ai";
 import { Board } from "./Board";
 import { CardId, FACTIONS, RegionId } from "./engine/data";
 import { GameState, Move, Summon, afterEffect, applyMove, contested, summonsOf, teamsOf } from "./engine/engine";
@@ -26,6 +27,9 @@ export function Game({ theme }: { theme: Theme }) {
   );
 }
 
+/** How long the computer waits before it moves, so that its move can be followed. */
+export const pace = { think: 900 };
+
 /** The card in hand and what was tapped for it so far. */
 interface Sel {
   /** Which card of the hand: a player has two Assembles. */
@@ -47,20 +51,37 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
   const [popup, setPopup] = React.useState<Popup>(null);
 
   const seat = live.turn;
+  const looking = back !== null;
   const ways = React.useMemo(() => (sel ? waysOf(live, seat, sel.card) : []), [live, seat, sel?.card]);
   const step = sel ? nextPicks(ways, sel.picks) : null;
   const effect = step?.done ?? null;
   const after = effect ? afterEffect(live, effect) : null;
   const summons = after ? summonsOf(after) : [];
   const move: Move | null = sel && effect && (sel.summon || !summons.length) ? { t: "play", seat, card: sel.card, effect, summon: sel.summon } : null;
-  const looking = back !== null;
-  const shown: GameState = looking ? states[back] : move ? applyMove(live, move) : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
+    const shown: GameState = looking ? states[back] : move ? applyMove(live, move) : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
 
   const commit = (m: Move) => {
     const next = applyMove(live, m);
     onChange({ ...saved, moves: [...saved.moves, m] });
     setSel(null);
     setPopup(next.events.some((e) => e.t === "struggle") && !next.result ? "struggle" : null);
+  };
+  // The computer moves when it is its turn and nothing else asks for attention.
+  const computer = live.result ? null : (saved.computers?.[seat] ?? null);
+  const commitRef = React.useRef(commit);
+  commitRef.current = commit;
+  React.useEffect(() => {
+    if (!computer || looking || popup) return;
+    const timer = setTimeout(() => commitRef.current(chooseMove(live, computer)), pace.think);
+    return () => clearTimeout(timer);
+  }, [computer, looking, popup, live]);
+  /** Taking back goes to the last move of a person: the computer's answers go with it. */
+  const takeBack = () => {
+    const moves = [...saved.moves];
+    while (moves.length) if (!saved.computers?.[moves.pop()!.seat]) break;
+    onChange({ ...saved, moves });
+    setSel(null);
+    setPopup(null);
   };
   const pass = () => (live.passes === names.length - 1 ? setPopup("pass") : commit({ t: "pass", seat }));
   const stepBack = () => sel && setSel(sel.summon ? { ...sel, summon: null } : sel.picks.length ? { ...sel, picks: sel.picks.slice(0, -1) } : null);
@@ -77,8 +98,10 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
     : live.result
       ? ""
       : !sel
-        ? live.players[seat].hand.length
-          ? `${names[seat]}: play a card or pass.`
+        ? computer
+          ? `${names[seat]} is thinking.`
+          : live.players[seat].hand.length
+            ? `${names[seat]}: play a card or pass.`
           : `${names[seat]} has no cards left, and passes.`
         : move
           ? `${theme.cards[sel.card].name}${sel.summon ? `, and ${names[seat]} summons the ${theme.factions[sel.summon.faction].name} follower from ${theme.regions[sel.summon.region]}` : ""}. Confirm?`
@@ -106,7 +129,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
 
       <section className="side">
         <Courts theme={theme} state={shown} names={names} turn={live.result ? -1 : seat} />
-        {!sel && !looking && !live.result && last.length > 0 && (
+        {!sel && !looking && last.length > 0 && !live.result && (
           <p className="news" data-news>
             {last.join(" ")}
           </p>
@@ -148,7 +171,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
                   </button>
                 </div>
               </div>
-            ) : (
+            ) : computer ? null : (
               <div className="hand" data-hand>
                 {live.players[seat].hand.map((card, i) => (
                   <button key={i} className="card" onClick={() => setSel({ index: i, card, picks: [], summon: null })} data-card={card}>
@@ -210,12 +233,8 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
             </button>
             <button
               className="btn"
-              disabled={!saved.moves.length}
-              onClick={() => {
-                onChange({ ...saved, moves: saved.moves.slice(0, -1) });
-                setSel(null);
-                setPopup(null);
-              }}
+              disabled={!saved.moves.some((m) => !saved.computers?.[m.seat])}
+              onClick={takeBack}
             >
               Take back the last move
             </button>

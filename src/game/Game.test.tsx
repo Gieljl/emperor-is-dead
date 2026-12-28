@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { Game } from "./Game";
+import { Game, pace } from "./Game";
 import { STORAGE_KEY, Saved, replay } from "./saved";
 import { DUNE } from "./themes/dune";
 
@@ -21,6 +21,17 @@ const open = () => {
   const root = createRoot(box);
   act(() => root.render(<Game theme={DUNE} />));
   return () => act(() => root.unmount());
+};
+/** Who plays a seat: "" for a person, or a level of the computer. */
+const seatIs = (seat: number, kind: string) =>
+  act(() => {
+    const select = $(`[data-kind="${seat}"]`) as HTMLSelectElement;
+    select.value = kind;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+const people = (players: number) => {
+  click(all("[role=radio]")[players - 2]);
+  for (let i = 1; i < players; i++) seatIs(i, "");
 };
 const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!) as Saved;
 
@@ -44,7 +55,7 @@ describe("the game on screen", () => {
 
   it.each([2, 3, 4])("plays a game for %i from the start to the end, and keeps it", (players) => {
     const close = open();
-    click(all("[role=radio]")[players - 2]);
+    people(players);
     click($("[data-start]"));
     expect(all("[data-court]")).toHaveLength(players);
     expect(all("[data-card]")).toHaveLength(8);
@@ -64,6 +75,7 @@ describe("the game on screen", () => {
 
   it("plays a card step by step, steps back, and takes the move back", () => {
     const close = open();
+    people(2);
     click($("[data-start]"));
     click($("[data-card=assemble]"));
     expect($("[data-prompt]")!.textContent).toBe("Choose a region for 1 Fremen.");
@@ -83,6 +95,42 @@ describe("the game on screen", () => {
     click($("[data-menu]"));
     click(all(".menu button").find((b) => b.textContent === "Take back the last move"));
     expect(stored().moves).toHaveLength(0);
+    close();
+  });
+
+  it("plays against the computer, which answers by itself, and takes both moves back", () => {
+    vi.useFakeTimers();
+    const close = open();
+    seatIs(1, "normal");
+    click($("[data-start]"));
+    click($("[data-pass]"));
+    expect($("[data-prompt]")!.textContent).toBe("Computer is thinking.");
+    expect($("[data-hand]")).toBeNull();
+    act(() => vi.advanceTimersByTime(pace.think));
+    expect(stored().moves).toHaveLength(2);
+    expect($("[data-news]")!.textContent).toMatch(/^Computer p/);
+    expect(all("[data-card]")).toHaveLength(8);
+    click($("[data-menu]"));
+    click(all(".menu button").find((b) => b.textContent === "Take back the last move"));
+    expect(stored().moves).toHaveLength(0);
+    // To the end: the person passes every turn, the computer plays on.
+    for (let i = 0; i < 200 && !$("[data-end]"); i++) {
+      if ($("[data-struggle-ok]")) click($("[data-struggle-ok]"));
+      else if ($("[data-pass]")) {
+        click($("[data-pass]"));
+        if ($("[data-pass-yes]")) click($("[data-pass-yes]"));
+      } else act(() => vi.advanceTimersByTime(pace.think));
+    }
+    expect($("[data-end]")!.textContent).toMatch(/wins?/);
+    close();
+    vi.useRealTimers();
+    // The computer thinks through a whole game here: that takes a slow machine more than the usual time.
+  }, 60_000);
+
+  it("opens a game from before the computer", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, names: ["A", "B"], seed: 1, moves: [{ t: "pass", seat: 0 }] }));
+    const close = open();
+    expect($("[data-prompt]")!.textContent).toBe("B: play a card or pass.");
     close();
   });
 

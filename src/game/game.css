@@ -28,7 +28,8 @@ button, input { font: inherit; color: inherit; }
 .seg button { flex: 1; min-height: var(--tap); background: none; border: 0; border-bottom: 3px solid transparent; font-weight: 600; color: var(--pale-dim); cursor: pointer; }
 .seg .seg-on { color: var(--pale); border-bottom-color: var(--sand); }
 .field { display: flex; align-items: center; gap: var(--gap-3); }
-.field span { width: 5rem; color: var(--pale-dim); font-size: var(--text-s); }
+.field span { width: 3.75rem; font-size: var(--text-s); flex: none; color: var(--pale-dim); font-size: var(--text-s); }
+.field select { flex: 1.6; min-width: 0; min-height: var(--tap); padding: 0 var(--gap-2); background: var(--night-raised); color: var(--pale); border: 1px solid var(--line); border-radius: var(--corner); font: inherit; }
 .field input { flex: 1; min-width: 0; min-height: var(--tap); padding: 0 var(--gap-3); background: var(--night-raised); border: 1px solid var(--line); border-radius: var(--corner); }
 
 /* The table: bar, map, courts, hand. On a wide screen the courts stand beside the map. */
