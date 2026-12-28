@@ -308,6 +308,32 @@ describe("online on screen", () => {
     close();
   });
 
+  it("keeps played games under a heading of their own, the last five, each to take off the list", async () => {
+    const { close, id } = await hostAndJoin();
+    await friend(id, (m, s) => resign(m, s, Date.now()));
+    const now = Date.now();
+    const old = Array.from({ length: 6 }, (_, i) => ({ ...games()[0], id: `older${i}xx`, updatedAt: now - (i + 1) * 1000 }));
+    for (const g of old) matches.set(g.id, { ...structuredClone(matches.get(id)!), id: g.id });
+    localStorage.setItem(LIST_KEY, JSON.stringify([...games(), ...old]));
+    close();
+    // A game that goes on stands above them, under its own heading.
+    const going = make({ clock: "async", players: 2, name: "Giel" }, now);
+    localStorage.setItem(LIST_KEY, JSON.stringify([...games(), { id: going.id, token: going.token, seat: 0, clock: "async", createdAt: now }]));
+    const again = await open();
+    expect(all("[data-games] [data-game]")).toHaveLength(1);
+    expect($("[data-played] h2")!.textContent).toBe("Played");
+    expect(all("[data-played] [data-game]")).toHaveLength(5);
+    expect($("[data-played] [data-game]")!.textContent).toContain("You won");
+    await click($("[data-played-all]"));
+    expect(all("[data-played] [data-game]")).toHaveLength(7);
+    await click($(`[data-forget="${id}"]`));
+    expect(all("[data-played] [data-game]")).toHaveLength(6);
+    expect(games().some((g) => g.id === id)).toBe(false);
+    // A game that goes on cannot be taken off the list.
+    expect($("[data-games] [data-forget]")).toBeNull();
+    again();
+  });
+
   it("ends when the friend runs out of time", async () => {
     const { close, id } = await hostAndJoin();
     await click($("[data-pass]"));

@@ -42,12 +42,7 @@ export function Setup({ theme, onStart, onRules, onOnline, onOpen }: { theme: Th
       <img className="setup-logo" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />
       <h1>{theme.title}</h1>
       <p className="note">{theme.tagline}</p>
-      {games.length > 0 && (
-        <section className="setup-form">
-          <h2>Your online games</h2>
-          <GameList games={games} onOpen={onOpen} onForget={forget} />
-        </section>
-      )}
+      <GameList title="Your online games" games={games} onOpen={onOpen} onForget={forget} />
       <section className="setup-form">
         <h2>A new game</h2>
         <div className="seg" role="radiogroup" aria-label="Players">
