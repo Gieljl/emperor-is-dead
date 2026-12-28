@@ -21,6 +21,8 @@ import { Chapter, Rulebook } from "./Rulebook";
 import { Settings } from "./Settings";
 import { Saved, loadSaved, replay, storeSaved } from "./saved";
 import { still } from "./settings";
+import { WhatsNew } from "./WhatsNew";
+import { Release, latestReleases, markNewsSeen, newsOnOpening } from "./whatsNew";
 import { leaderText, promptText, resultText, struggleText } from "./text";
 import { Theme } from "./themes/theme";
 import { Guide } from "./tutorial/Guide";
@@ -95,6 +97,11 @@ export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | 
   React.useEffect(() => {
     if (keep) tidyInvite();
   }, [keep]);
+  /** What's new: what this device has not seen, once at the opening, unless the page was opened for a game online. */
+  const [news, setNews] = React.useState<Release[]>(() => (keep && !opening?.popup ? newsOnOpening(online !== null) : []));
+  React.useEffect(() => {
+    if (news.length) markNewsSeen();
+  }, [news]);
   const onRules = () => setPopup("rules");
   const onSettings = () => setPopup("settings");
   const onLessons = () => setPopup("lessons");
@@ -136,7 +143,7 @@ export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | 
         />
       )}
       {popup === "rules" && <Rulebook theme={theme} first={opening?.chapter} onClose={() => setPopup(null)} />}
-      {popup === "settings" && <Settings onInstall={() => setPopup("install")} onClose={() => setPopup(null)} />}
+      {popup === "settings" && <Settings onInstall={() => setPopup("install")} onNews={() => (setPopup(null), setNews(latestReleases()))} onClose={() => setPopup(null)} />}
       {popup === "lessons" && (
         <Modal title="Tutorial" onClose={() => setPopup(null)}>
           <ol className="lessons">
@@ -157,6 +164,7 @@ export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | 
           <AddToHome theme={theme} />
         </Modal>
       )}
+      {news.length > 0 && !popup && <WhatsNew news={news} onClose={() => setNews([])} />}
       <NewVersion />
     </>
   );
