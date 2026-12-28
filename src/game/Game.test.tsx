@@ -98,6 +98,54 @@ describe("the game on screen", () => {
     close();
   });
 
+  it("looks back through the timeline and the log, a move at a time", () => {
+    const close = open();
+    people(2);
+    click($("[data-start]"));
+    // Two passes decide the first region; a third move opens the second struggle.
+    click($("[data-pass]"));
+    click($("[data-pass]"));
+    click($("[data-pass-yes]"));
+    click($("[data-struggle-ok]"));
+    click($("[data-pass]"));
+    click($("[data-menu]"));
+    click(all(".menu button").find((b) => b.textContent === "History"));
+    // The latest move is on the map, and marked in the log and on the timeline.
+    expect($("[data-prompt]")!.textContent).toBe("Looking back: move 3 of 3.");
+    expect(all("[data-told]")).toHaveLength(3);
+    expect(all("[data-log] h3").map((h) => h.textContent)).toEqual([expect.stringMatching(/^Struggle 1: /), expect.stringMatching(/^Struggle 2: /)]);
+    expect($("[aria-current=step]")!.getAttribute("data-told")).toBe("3");
+    expect(all(".tl-mark")).toHaveLength(3);
+    expect(all(".tl-part")).toHaveLength(2);
+    expect($("[role=slider]")!.getAttribute("aria-valuetext")).toBe("Struggle 2, move 3 of 3");
+    expect($("[data-later]")!.hasAttribute("disabled")).toBe(true);
+    expect($("[data-hand]")).toBeNull();
+    // A tap on a line shows that moment.
+    click($("[data-told='1']"));
+    expect($("[data-prompt]")!.textContent).toBe("Looking back: move 1 of 3.");
+    expect($("[role=slider]")!.getAttribute("aria-valuenow")).toBe("1");
+    click($("[data-earlier]"));
+    expect($("[data-prompt]")!.textContent).toBe("Looking back: the start of the game.");
+    expect($("[data-earlier]")!.hasAttribute("disabled")).toBe(true);
+    expect($("[data-here]")).toBeNull();
+    // The arrow keys step too.
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })));
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })));
+    expect($("[aria-current=step]")!.getAttribute("data-told")).toBe("2");
+    expect($("[data-told='2']")!.parentElement!.textContent).toMatch(/unstable|take/);
+    // The log can be put away, and stays away the next time.
+    click($("[data-log-button]"));
+    expect($(".table")!.hasAttribute("data-log-open")).toBe(false);
+    click(all("button").find((b) => b.textContent === "Back to the game"));
+    expect($("[data-log]")).toBeNull();
+    expect(all("[data-card]")).toHaveLength(8);
+    expect(stored().moves).toHaveLength(3);
+    close();
+    const again = open();
+    expect($(".table")!.hasAttribute("data-log-open")).toBe(false);
+    again();
+  });
+
   it("plays against the computer, which answers by itself, and takes both moves back", () => {
     vi.useFakeTimers();
     const close = open();
