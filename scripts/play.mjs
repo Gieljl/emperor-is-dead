@@ -308,6 +308,83 @@ async function cards(browser, screen) {
   await page.close();
 }
 
+/**
+ * The tutorial: someone new follows both lessons to the end by tapping the one thing each step leaves to tap.
+ * The guide's card stays on the screen, and what a step asks for is never under it.
+ */
+async function lessons(browser, screen) {
+  const page = await browser.newPage({ viewport: { width: screen.width, height: screen.height }, hasTouch: screen.name !== "computer", deviceScaleFactor: shots ? 2 : 1 });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const shot = async (name) => shots && (await page.waitForTimeout(500), await page.screenshot({ path: `shots/${screen.name}-lesson-${name}.png` }));
+  await page.goto(url);
+  await shot("0-offered");
+  await page.locator("[data-learn]").click();
+  const seen = new Set();
+  let lesson = "";
+  for (let i = 0; i < 200; i++) {
+    await page.locator("[data-guide-next], [data-struggle-ok], [data-pass-yes], [data-pass]:enabled, [data-hand]:not([data-away]) [data-card]:enabled, .edge-choice, .piece-choice, [data-confirm]:enabled, [data-start]").first().waitFor();
+    if (await page.locator("[data-start]").count()) break;
+    lesson = await page.locator(".table").getAttribute("data-lesson");
+    if (!lesson) throw new Error("the lesson is gone before its end");
+    const guide = page.locator("[data-guide]");
+    const said = await page.locator("[data-guide-text], .orders [data-prompt]").first().innerText();
+    if (!said.trim()) throw new Error(`${lesson}: a step without words`);
+    if (await guide.count()) {
+      const step = `${lesson}-${String(Number(await guide.getAttribute("data-guide")) + 1).padStart(2, "0")}`;
+      // The guide's card is whole on the screen, and under the bar with the other court.
+      const fits = await guide.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.top >= document.querySelector(".bar").getBoundingClientRect().bottom;
+      });
+      if (!fits) throw new Error(`${step}: the guide's card does not fit the screen`);
+      if (!seen.has(step)) seen.add(step), await shot(step);
+    }
+    // While a card is played the lesson's words stand beside it, whole and on the screen with the buttons under them.
+    if ((await page.locator(".orders").count()) && !(await risen(page))) throw new Error(`${lesson}: the card or the words beside it do not fit the screen ("${said}")`);
+    // What is asked for is tapped where it is: nothing may lie over it.
+    const tap = async (target, name) => {
+      await target.scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+      const look = () =>
+        target.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+          const top = document.elementFromPoint(x, y);
+          return { at: [x, y], over: top && (el.contains(top) || top.contains(el) || top.closest(".board")) ? "" : `${top?.tagName} ${top?.className}` };
+        });
+      let where = await look();
+      if (where.over) await page.waitForTimeout(500), (where = await look());
+      // A power struggle came up meanwhile: its popup is answered first.
+      if (where.over.includes("backdrop") || where.over.includes("popup")) return;
+      if (where.over) throw new Error(`${lesson}: ${name} is asked for and cannot be tapped: over it lies ${where.over} ("${said}")`);
+      await page.mouse.click(...where.at);
+    };
+    const first = (q) => page.locator(q).first();
+    const has = async (q) => (await page.locator(q).count()) > 0;
+    if (await has("[data-struggle-ok]")) await tap(first("[data-struggle-ok]"), "Go on");
+    else if (await has("[data-pass-yes]")) await tap(first("[data-pass-yes]"), "Pass");
+    else if (await has("[data-guide-next]")) await tap(first("[data-guide-next]"), "Next");
+    else if (await has(".edge-choice, .piece-choice")) {
+      const offered = first(".edge-choice, .piece-choice");
+      const region = await offered.getAttribute("data-region");
+      if (!seen.has(`${lesson}-tap`)) seen.add(`${lesson}-tap`), await shot(`${lesson}-playing-a-card`);
+      // A region is tapped on its name: the middle of its outline may lie outside it.
+      await tap(region ? first(`[data-name="${region}"]`) : offered, region ?? (await offered.getAttribute("data-piece")));
+    } else if (await has("[data-confirm]:enabled")) await tap(first("[data-confirm]"), "Confirm");
+    else if (await has("[data-hand]:not([data-away]) [data-card]:enabled")) await tap(first("[data-hand] [data-card]:enabled"), "the card");
+    else await tap(first("[data-pass]"), "Pass");
+  }
+  if (lesson !== "end" || !(await page.locator("[data-start]").count())) throw new Error("the lessons did not come to their end");
+  // Both lessons are done: the start has the game as its main button, and the tutorial as a plain one.
+  if (!(await page.locator("[data-lessons]").count()) || (await page.locator("[data-learn]").count())) throw new Error("after the lessons the start still offers them as to someone new");
+  await page.locator("[data-lessons]").click();
+  await shot("9-choose");
+  if (errors.length) throw new Error(errors.join("; "));
+  await page.close();
+}
+
 let failed = false;
 // CHROME names another Chrome than the one Playwright installed.
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {});
@@ -317,7 +394,7 @@ try {
     if (await fetch(url).then((r) => r.ok, () => false)) break;
     await new Promise((r) => setTimeout(r, 250));
   }
-  await Promise.all(SCREENS.map((s) => start(browser, s).then(() => cards(browser, s)).then(() => play(browser, s)).catch(async (e) => { for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `shots/failed-${p.viewportSize().width}.png` }).catch(() => {}); throw new Error(`${s.name}: ${e.message}`); })));
+  await Promise.all(SCREENS.map((s) => start(browser, s).then(() => lessons(browser, s)).then(() => cards(browser, s)).then(() => play(browser, s)).catch(async (e) => { for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `shots/failed-${p.viewportSize().width}.png` }).catch(() => {}); throw new Error(`${s.name}: ${e.message}`); })));
 } catch (e) {
   failed = true;
   console.error(e);

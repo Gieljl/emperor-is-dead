@@ -3,6 +3,7 @@
 
 import { Level } from "./ai/ai";
 import { GameState, Move, applyMove, newGame } from "./engine/engine";
+import { LESSONS, Progress, upToDate } from "./tutorial/lessons";
 
 export const STORAGE_KEY = "emperor:v1";
 
@@ -13,19 +14,22 @@ export interface Saved {
   computers?: (Level | null)[];
   seed: number;
   moves: Move[];
+  /** A lesson of the tutorial: the game starts where the lesson does, and this is the step it is at. */
+  tutorial?: Progress;
 }
 
 /** Every position of the game: before the first move, and after each one. */
 export function replay(saved: Saved): GameState[] {
-  const states = [newGame(saved.names.length, saved.seed)];
+  const states = [saved.tutorial ? LESSONS[saved.tutorial.lesson].start() : newGame(saved.names.length, saved.seed)];
   for (const move of saved.moves) states.push(applyMove(states.at(-1)!, move));
   return states;
 }
 
 export function loadSaved(): Saved | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Saved | null;
-    if (!saved || saved.v !== 1) return null;
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Saved | null;
+    if (!stored || stored.v !== 1) return null;
+    const saved = upToDate(stored);
     replay(saved);
     return saved;
   } catch {
