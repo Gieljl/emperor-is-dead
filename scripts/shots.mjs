@@ -42,7 +42,7 @@ try {
       page.on("pageerror", (e) => ((failed = true), console.error(`${at} on ${name}: ${e}`)));
       // With --view the computer shows the game at the size of that phone; without, the game stands alone.
       await page.goto(`${url}?at=${at}${more}${all("view")[0] ? "" : "&alone=1"}`);
-      await (SCREENS[all("view")[0]] ? page.frameLocator(".views-phone") : page).locator(".table, .setup").first().waitFor();
+      await (SCREENS[all("view")[0]] ? page.frameLocator(".views-phone") : page).locator(".table, .page, .home, .camp").first().waitFor();
       for (const tap of taps) {
         // A region is tapped on its name: the middle of its outline may lie outside it.
         // A card further along the hand comes into view first, and what a tap moves comes to rest.

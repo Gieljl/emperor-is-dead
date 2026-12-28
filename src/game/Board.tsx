@@ -7,6 +7,7 @@ import { STEP } from "./map/places";
 import { Block, SLANT } from "./pieces";
 import { Scene, between, laidOut, moved } from "./play/scene";
 import { Pick, samePick } from "./play/picks";
+import { still } from "./settings";
 import { Theme } from "./themes/theme";
 import { ZoomTo } from "./ZoomPan";
 
@@ -110,8 +111,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
   };
   let shown = scene;
   if (scene.state !== state && coming.current !== state) {
-    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const mid = tempo.card > 0 && !still ? between(scene.state, state) : null;
+    const mid = tempo.card > 0 && !still() ? between(scene.state, state) : null;
     coming.current = mid ? state : null;
     shown = moved(scene, mid ?? state, ...places(), tapped.current);
     setScene(shown);

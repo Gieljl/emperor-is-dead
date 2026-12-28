@@ -40,7 +40,7 @@ export const RELEASES: Release[] = [
     items: [
       { tag: "new", text: "Play online with two to four, each on their own device: send a friend the link, or open your game to anyone in the waiting room. With a clock, a chat and a rematch." },
       { tag: "new", text: "History is a button on the map: the map shows any moment of the game, move by move. Timeline and Log beside it show the whole game at a glance." },
-      { tag: "new", text: "What's new, at the start and in the menu, tells what an update brought." },
+      { tag: "new", text: "What's new, in Settings, tells what an update brought." },
       { tag: "improved", text: "The cards of your hand lie side by side, each with its whole picture. Swipe to see the rest." },
       { tag: "improved", text: "What you can choose on the map comes up off the board, and a tap on a region brings it near to choose a follower." },
       { tag: "changed", text: "The supply stands in the corner of the map, a piece and a number for each faction." },

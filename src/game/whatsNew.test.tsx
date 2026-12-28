@@ -17,7 +17,7 @@ const rel = (id: string): Release => ({ id, title: id, date: id, items: [] });
 const list = ["2027-03-01", "2027-02-01", "2027-01-01", "2026-12-01", "2026-11-01"].map(rel);
 const ids = (rs: Release[]) => rs.map((r) => r.id);
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => (localStorage.clear(), sessionStorage.clear()));
 
 describe("what's new", () => {
   it("shows the releases newer than the last one seen, newest first", () => {
@@ -85,11 +85,12 @@ describe("what's new on screen", () => {
   };
   afterEach(() => close());
 
-  it("shows nothing to a new player, who can open it from the start", () => {
+  it("shows nothing to a new player, who can open it from Settings", () => {
     open();
     expect(popup()).toBeNull();
     expect(localStorage.getItem(SEEN_KEY)).toBe(RELEASES[0].id);
-    click(box.querySelector("[data-news]"));
+    click(box.querySelector("[data-settings]"));
+    click(box.querySelector("[data-whats-new]"));
     expect(popup()!.querySelectorAll("[data-release]").length).toBe(Math.min(RELEASES.length, HISTORY_SHOWN));
     click(popup()!.querySelector("[aria-label=Close]"));
     expect(popup()).toBeNull();
@@ -97,6 +98,7 @@ describe("what's new on screen", () => {
 
   it("shows a player who was here before the news once, over the game they left", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, names: ["Ada", "Bram"], seed: 3, moves: [] }));
+    sessionStorage.setItem("emperor:at", "table");
     open();
     expect(popup()!.querySelector("[data-release]")!.getAttribute("data-release")).toBe(RELEASES[0].id);
     expect(box.querySelector(".table")).not.toBeNull();
@@ -106,13 +108,15 @@ describe("what's new on screen", () => {
     expect(popup()).toBeNull();
   });
 
-  it("opens from the menu of a game", () => {
+  it("opens from Settings in the menu of a game", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, names: ["Ada", "Bram"], seed: 3, moves: [] }));
+    sessionStorage.setItem("emperor:at", "table");
     markNewsSeen();
     open();
     expect(popup()).toBeNull();
     click(box.querySelector("[aria-label=Menu]"));
-    click(box.querySelector(".menu [data-news]"));
+    click(box.querySelector(".menu [data-settings]"));
+    click(box.querySelector("[data-whats-new]"));
     expect(popup()).not.toBeNull();
   });
 });
