@@ -45,7 +45,7 @@ async function turn(page, n) {
     await page.locator("[data-struggle-ok]").click();
     return true;
   }
-  if (!(await page.locator("[data-hand]").count())) return false;
+  if (!(await page.locator("[data-hand]:not([aria-busy])").count())) return false;
   const cards = await page.locator("[data-hand] [data-card]").count();
   if (!cards || random() < 0.4) {
     // Now and then: pass on, so that the server passes for this player.

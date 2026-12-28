@@ -39,6 +39,7 @@ export function Setup({ theme, onStart, onRules, onOnline, onOpen }: { theme: Th
   };
   return (
     <main className="setup">
+      <img className="setup-logo" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />
       <h1>{theme.title}</h1>
       <p className="note">{theme.tagline}</p>
       {games.length > 0 && (

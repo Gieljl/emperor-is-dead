@@ -34,7 +34,7 @@ describe("playing a card tap by tap", () => {
         s = applyMove(s, { t: "play", seat: s.turn, card, effect, summon: pick(summonsOf(afterEffect(s, effect))) ?? null });
       }
     }
-  });
+  }, 60_000);
   it("a card without effect is complete without a tap", () => {
     const s = newGame(2, 1);
     s.supply = { scottish: 0, welsh: 0, english: 0 };

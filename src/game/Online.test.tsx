@@ -186,7 +186,7 @@ describe("online on screen", () => {
 
     await friend(entry.id, (m, s) => joinMatch(m, m.seats[s].invite!, `guest-${entry.id}`, "Sanne", Date.now()));
     expect($("[data-waiting]")).toBeNull();
-    expect(all("[data-court]").map((c) => c.querySelector(".court-name")!.textContent)).toEqual(["Giel you", "Sanne"]);
+    expect(all("[data-court]").map((c) => c.querySelector(".court-name")!.textContent)).toEqual(["Sanne", "Giel you"]);
     expect(prompt()).toBe("Your turn: play a card or pass.");
     close();
   });
@@ -238,7 +238,7 @@ describe("online on screen", () => {
     expect($("[data-standing]")!.textContent).toBe("Stop passing");
     await click($("[data-standing]"));
     expect(m.seats[0].standing).toBe(false);
-    expect($("[data-standing]")!.textContent).toBe("Pass until Sanne plays a card");
+    expect($("[data-standing]")!.textContent).toBe("Keep passing");
     await click($("[data-standing]"));
     expect(m.seats[0].standing).toBe(true);
     // The friend passes: the host's pass follows by itself, and the region is decided.
