@@ -12,6 +12,10 @@ import { Theme } from "./themes/theme";
 const SCALE = 1.2;
 const THICK = 9;
 const SLANT = 0.85;
+/** Beside the map, left and right, lie the cards of the power struggles: this much room for them. */
+const BESIDE = 130;
+/** The width of the whole board, map and cards, to its height. */
+export const BOARD_ASPECT = (ARRAKIS.size[0] + 2 * BESIDE) / ARRAKIS.size[1];
 /** A decided region's disc lies this far under its name. */
 const UNDER = 76;
 
@@ -66,7 +70,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
   };
 
   return (
-    <svg className="board" ref={svg} viewBox={`0 0 ${w} ${h}`} role="img" aria-label="The map of Arrakis">
+    <svg className="board" ref={svg} viewBox={`${-BESIDE} 0 ${w + 2 * BESIDE} ${h}`} role="img" aria-label="The map of Arrakis">
       <defs>
         {FACTIONS.map((f) => (
           <linearGradient key={f} id={`wood-${f}`}>
@@ -133,6 +137,42 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
         );
       })}
       <Ship theme={theme} n={unstable(state)} />
+      {state.order.map((r, i) => {
+        // The round cards of the struggles, in their order: four down the left of the map, four down the right.
+        const pick: Pick = { k: "region", region: r };
+        const result = state.regions[r].result;
+        const open = can(pick);
+        const x = i < 4 ? -BESIDE / 2 : w + BESIDE / 2;
+        const y = 140 + (i % 4) * 270;
+        const words = theme.regions[r].split(" ");
+        const lines = words.length > 2 ? [words.slice(0, -1).join(" "), words.at(-1)!] : words;
+        const said = `Struggle ${i + 1}: ${theme.regions[r]}${result ? `, ${result === "unstable" ? "unstable" : theme.factions[result].name}` : ""}${state.negotiated.includes(r) ? ", marked" : ""}`;
+        return (
+          <g key={r} transform={`translate(${x} ${y})`} className={open ? "round round-choice" : "round"} data-order={r} data-at={i + 1} aria-label={said} {...(open ? press(pick) : {})}>
+            <title>{said}</title>
+            <circle r="50" cx="3" cy="5" fill="#0b1014" fillOpacity=".45" />
+            <circle r="50" fill={GROUND[r].light} stroke={PALE} strokeWidth="5" opacity={result ? 0.45 : 1} />
+            {r === now && <circle r="60" className="round-now" />}
+            {open && <circle r="60" className="round-open" />}
+            {is(pick) && <circle r="60" className="round-chosen" />}
+            {result ? (
+              <g transform="scale(.9)">
+                <Disc theme={theme} result={result} />
+              </g>
+            ) : (
+              <text y="19" className="round-number" fill={NIGHT}>
+                {i + 1}
+              </text>
+            )}
+            {!result && state.negotiated.includes(r) && <circle cx="37" cy="-37" r="12" fill={NIGHT} stroke={PALE} strokeWidth="4" />}
+            {lines.map((line, k) => (
+              <text key={k} y={86 + k * 26} className="round-name">
+                {line}
+              </text>
+            ))}
+          </g>
+        );
+      })}
     </svg>
   );
 }

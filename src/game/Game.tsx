@@ -1,13 +1,11 @@
 import * as React from "react";
 import { chooseMove } from "./ai/ai";
-import { Board } from "./Board";
-import { CardId, FACTIONS, RegionId } from "./engine/data";
+import { BOARD_ASPECT, Board } from "./Board";
+import { CardId, FACTIONS } from "./engine/data";
 import { GameState, Move, Summon, afterEffect, applyMove, contested, summonsOf, teamsOf } from "./engine/engine";
-import { ARRAKIS } from "./map/arrakis";
-import { GROUND, PIECE } from "./map/draw";
 import { Modal } from "./Modal";
 import { PieceIcon, Sign } from "./pieces";
-import { Pick, nextPicks, previewOf, samePick, waysOf } from "./play/picks";
+import { Pick, nextPicks, previewOf, waysOf } from "./play/picks";
 import { Rulebook } from "./Rulebook";
 import { Saved, loadSaved, replay, storeSaved } from "./saved";
 import { Setup } from "./Setup";
@@ -83,6 +81,9 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
     setSel(null);
     setPopup(null);
   };
+  // Who sits at this side of the table: the person to move, or the last person who moved.
+  const person = (i: number) => !saved.computers?.[i];
+  const me = person(seat) ? seat : ([...saved.moves].reverse().find((m) => person(m.seat))?.seat ?? Math.max(0, names.findIndex((_, i) => person(i))));
   const pass = () => (live.passes === names.length - 1 ? setPopup("pass") : commit({ t: "pass", seat }));
   const stepBack = () => sel && setSel(sel.summon ? { ...sel, summon: null } : sel.picks.length ? { ...sel, picks: sel.picks.slice(0, -1) } : null);
   const onPick = (p: Pick) => {
@@ -118,17 +119,18 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
         <button className="btn btn-icon" onClick={() => setPopup("menu")} aria-label="Menu" data-menu>
           <Sign name="menu" />
         </button>
-        <Order theme={theme} state={shown} choices={choices} chosen={chosen} onPick={onPick} />
+        {/* The others sit across the table: their courts are above the map, and their pieces come from there. */}
+        <Courts theme={theme} state={shown} names={names} seats={names.map((_, i) => i).filter((i) => i !== me)} turn={live.result ? -1 : seat} />
       </header>
 
       <div className="map">
-        <ZoomPan aspect={ARRAKIS.size[0] / ARRAKIS.size[1]}>
+        <ZoomPan aspect={BOARD_ASPECT}>
           <Board theme={theme} state={shown} choices={choices} chosen={chosen} onPick={onPick} seat={sel || looking ? seat : (saved.moves.at(-1)?.seat ?? seat)} />
         </ZoomPan>
       </div>
 
       <section className="side">
-        <Courts theme={theme} state={shown} names={names} turn={live.result ? -1 : seat} />
+        <Courts theme={theme} state={shown} names={names} seats={[me]} turn={live.result ? -1 : seat} />
         {!sel && !looking && last.length > 0 && !live.result && (
           <p className="news" data-news>
             {last.join(" ")}
@@ -280,48 +282,12 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
   );
 }
 
-/** The regions in the order of their struggles. A decided one shrinks to its disc. */
-function Order({ theme, state, choices, chosen, onPick }: { theme: Theme; state: GameState; choices: Pick[]; chosen: Pick[]; onPick: (p: Pick) => void }) {
-  const now = state.result ? null : contested(state);
-  const here = React.useRef<HTMLLIElement>(null);
-  React.useEffect(() => {
-    here.current?.scrollIntoView?.({ block: "nearest", inline: "start" });
-  }, [now]);
-  return (
-    <ol className="order" aria-label="The order of the power struggles">
-      {state.order.map((r: RegionId, i) => {
-        const result = state.regions[r].result;
-        const pick: Pick = { k: "region", region: r };
-        const open = choices.some((c) => samePick(c, pick));
-        const style = result ? undefined : { background: GROUND[r].light, color: "var(--night)" };
-        const cls = ["chip", result ? "chip-done" : "", r === now ? "chip-now" : "", open ? "chip-choice" : "", chosen.some((c) => samePick(c, pick)) ? "chip-chosen" : ""].join(" ");
-        return (
-          <li key={r} ref={r === now ? here : undefined}>
-            <button className={cls} style={style} disabled={!open} onClick={() => onPick(pick)} data-order={r} aria-label={`${i + 1}: ${theme.regions[r]}${result ? `, ${result === "unstable" ? "unstable" : theme.factions[result].name}` : ""}${state.negotiated.includes(r) ? ", marked" : ""}`}>
-              <b>{i + 1}</b>
-              {result ? (
-                <svg width="20" height="20" viewBox="-22 -22 44 44" aria-hidden="true">
-                  <circle r="19" fill={result === "unstable" ? "var(--night)" : theme.factions[result].color} stroke="var(--pale)" strokeWidth="3" />
-                  {result === "unstable" ? <path d="M-8 -8L8 8M8 -8L-8 8" stroke="var(--pale)" strokeWidth="4" /> : <path d={PIECE[result]} fill="var(--pale)" transform="scale(.55)" />}
-                </svg>
-              ) : (
-                <span>{theme.regions[r]}</span>
-              )}
-              {!result && state.negotiated.includes(r) && <i className="mark" title="Marked: cannot be swapped again" />}
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 /** Each player's court: followers per faction, complete sets, and cards left. */
-function Courts({ theme, state, names, turn }: { theme: Theme; state: GameState; names: string[]; turn: number }) {
+function Courts({ theme, state, names, seats, turn }: { theme: Theme; state: GameState; names: string[]; seats: number[]; turn: number }) {
   const teams = teamsOf(state);
   return (
     <ul className="courts" aria-label="The courts">
-      {state.players.map((p, i) => (
+      {seats.map((i) => [i, state.players[i]] as const).map(([i, p]) => (
         <li key={i} className={i === turn ? "court court-turn" : "court"} data-court={i}>
           <span className="court-name">
             {names[i]}
