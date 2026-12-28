@@ -1,0 +1,107 @@
+// The pieces as they lie on the map. The rules only count the followers of a
+// region; on the table each one is a piece with a place of its own, which
+// stays where it lies while others come and go. From one position to the next
+// this works out which pieces arrive, from where, and which leave.
+
+import { FACTIONS, Faction, REGIONS, RegionId } from "../engine/data";
+import { GameState } from "../engine/engine";
+import { Place, placesFor, placesOf } from "../map/places";
+
+type At = [number, number];
+
+export interface Laid {
+  id: number;
+  region: RegionId;
+  faction: Faction;
+  /** Which of the region's places it lies on. */
+  slot: number;
+  x: number;
+  y: number;
+  turn: number;
+  /** Where it comes from, when it has just been put down. */
+  from?: At;
+}
+
+export interface Gone {
+  id: number;
+  faction: Faction;
+  x: number;
+  y: number;
+  /** Where it goes: to a court. Without, it is just taken away. */
+  to?: At;
+}
+
+export interface Scene {
+  state: GameState;
+  pieces: Laid[];
+  /** The pieces that have just left the map. */
+  gone: Gone[];
+  /** The number the next new piece gets. */
+  next: number;
+}
+
+const wanted = (s: GameState, r: RegionId, f: Faction) => (s.regions[r].result ? 0 : s.regions[r].followers[f]);
+/** A place for a piece, and one on top of it when the region is full. */
+const lie = (r: RegionId, slot: number): Place => {
+  const places = placesOf(r);
+  const p = places[slot % places.length];
+  return { ...p, y: p.y - 9 * Math.floor(slot / places.length) };
+};
+
+/** A position laid out afresh: each region's pieces together, faction by faction in rows. */
+export function laidOut(state: GameState, next = 1): Scene {
+  const pieces: Laid[] = [];
+  for (const r of REGIONS) {
+    const factions = FACTIONS.flatMap((f) => Array.from({ length: wanted(state, r, f) }, () => f));
+    const places = placesOf(r);
+    const taken = placesFor(r, factions.length);
+    factions.forEach((faction, i) => pieces.push({ id: next++, region: r, faction, slot: places.indexOf(taken[i]), x: taken[i].x, y: taken[i].y, turn: taken[i].turn }));
+  }
+  return { state, pieces, gone: [], next };
+}
+
+/** More pieces than this changing at once is no move: the position is laid out afresh. */
+const MOST = 8;
+
+/**
+ * The scene after the position changed. A piece that leaves one region while one of its
+ * faction arrives in another has moved there. Other new pieces come from `hand()`, and
+ * other pieces taken from an undecided region go to `court()`.
+ */
+export function moved(scene: Scene, state: GameState, hand: () => At, court: () => At): Scene {
+  let changes = 0;
+  for (const r of REGIONS) for (const f of FACTIONS) changes += Math.abs(wanted(state, r, f) - wanted(scene.state, r, f));
+  // A power struggle clears a region: that is a few pieces more, and still a move.
+  const cleared = REGIONS.filter((r) => state.regions[r].result && !scene.state.regions[r].result);
+  if (changes > MOST && cleared.length !== 1) return laidOut(state, scene.next);
+
+  let next = scene.next;
+  const pieces: Laid[] = [];
+  const left: Laid[] = [];
+  const born: Laid[] = [];
+  for (const r of REGIONS) {
+    const here = scene.pieces.filter((p) => p.region === r);
+    const stay: Laid[] = [];
+    for (const f of FACTIONS) {
+      const mine = here.filter((p) => p.faction === f).map((p) => ({ ...p, from: undefined }));
+      const want = wanted(state, r, f);
+      // The last to come is the first to go.
+      stay.push(...mine.slice(0, want));
+      left.push(...mine.slice(want));
+      for (let i = mine.length; i < want; i++) born.push({ id: 0, region: r, faction: f, slot: -1, x: 0, y: 0, turn: 0 });
+    }
+    pieces.push(...stay);
+  }
+  for (const piece of born) {
+    const used = new Set(pieces.filter((p) => p.region === piece.region).map((p) => p.slot));
+    let slot = 0;
+    while (used.has(slot)) slot++;
+    const place = lie(piece.region, slot);
+    const came = left.findIndex((p) => p.faction === piece.faction);
+    const from: At = came < 0 ? hand() : [left[came].x, left[came].y];
+    if (came >= 0) left.splice(came, 1);
+    pieces.push({ ...piece, id: next++, slot, x: place.x, y: place.y, turn: place.turn, from });
+  }
+  const gone = left.map((p) => ({ id: p.id, faction: p.faction, x: p.x, y: p.y, to: cleared.includes(p.region) ? undefined : court() }));
+  return { state, pieces, gone, next };
+}

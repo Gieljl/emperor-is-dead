@@ -17,7 +17,9 @@ yarn build          # the site, in dist/
 yarn test:browser   # after a build: whole games played in Chrome, on a phone and a computer
 ```
 
-A card is played one tap at a time (`src/game/play/picks.ts`): the screen only offers what leads to a move the rules have. A game is kept on the device as its start and its moves (`saved.ts`), so History can show every position.
+Every follower is a wooden piece with a place of its own in its region (`map/places.ts`, `play/scene.ts`): it stays where it lies, comes from the card that is played and goes to the court of whoever summons it.
+
+A card is played one tap at a time (`src/game/play/picks.ts`): the screen only offers what leads to a move the rules have. A game is kept on the device as its start and its moves (`saved.ts`), so History can show every position: a timeline to drag through, and a log of every move under its power struggle (`History.tsx`, `play/story.ts`).
 
 ## The rules engine
 
