@@ -103,6 +103,46 @@ async function play(browser, screen) {
   await page.close();
 }
 
+// The start: the notice of a new version, and the guide to the Home Screen.
+async function start(browser, screen) {
+  const page = await browser.newPage({ viewport: { width: screen.width, height: screen.height }, hasTouch: screen.name !== "computer", deviceScaleFactor: shots ? 2 : 1 });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const shot = async (name) => shots && (await page.screenshot({ path: `shots/${screen.name}-${name}.png` }));
+  const fits = async (what) => {
+    const out = await page.evaluate(() => [...document.querySelectorAll(".notice, .popup")].some((el) => el.getBoundingClientRect().right > window.innerWidth || el.getBoundingClientRect().left < 0 || el.getBoundingClientRect().bottom > window.innerHeight));
+    if (out) throw new Error(`${screen.name}: ${what} does not fit the screen`);
+  };
+  // The site answers with a page that names other code: a newer version.
+  await page.route(/[?&]look=/, async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: (await res.text()).replace(/(assets\/index-)/g, "$1newer") });
+  });
+  await page.goto(url);
+  await page.locator(".notice").waitFor();
+  await fits("the notice of a new version");
+  if (shots) await page.waitForTimeout(500);
+  await shot("9-new-version");
+  await page.getByRole("button", { name: "Later" }).click();
+  if (await page.locator(".notice").count()) throw new Error(`${screen.name}: the notice stayed after Later`);
+  await page.locator("[data-install-guide]").click();
+  await page.getByRole("radio", { name: screen.name === "narrow" ? "Android" : "iPhone, iPad" }).click();
+  await page.locator(".ah-steps button").nth(2).click();
+  await fits("the guide to the Home Screen");
+  if (shots) await page.waitForTimeout(900);
+  await shot("0-add-to-home");
+  await page.getByRole("button", { name: "Close" }).click();
+  // The restart loads the page afresh and leaves the address as it was.
+  await page.unroute(/[?&]look=/);
+  await page.goto(`${url}?fresh=1`);
+  await page.locator("[data-start]").waitFor();
+  if (new URL(page.url()).search) throw new Error(`${screen.name}: the address kept ${new URL(page.url()).search}`);
+  const manifest = await page.evaluate(async () => (await fetch(document.querySelector("link[rel=manifest]").href)).json());
+  for (const icon of manifest.icons) if (!(await fetch(new URL(icon.src, url)).then((r) => r.ok))) throw new Error(`no ${icon.src}`);
+  if (errors.length) throw new Error(`${screen.name}: ${errors.join("; ")}`);
+  await page.close();
+}
+
 let failed = false;
 // CHROME names another Chrome than the one Playwright installed.
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {});
@@ -112,7 +152,7 @@ try {
     if (await fetch(url).then((r) => r.ok, () => false)) break;
     await new Promise((r) => setTimeout(r, 250));
   }
-  await Promise.all(SCREENS.map((s) => play(browser, s).catch(async (e) => { for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `shots/failed-${p.viewportSize().width}.png` }).catch(() => {}); throw new Error(`${s.name}: ${e.message}`); })));
+  await Promise.all(SCREENS.map((s) => start(browser, s).then(() => play(browser, s)).catch(async (e) => { for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `shots/failed-${p.viewportSize().width}.png` }).catch(() => {}); throw new Error(`${s.name}: ${e.message}`); })));
 } catch (e) {
   failed = true;
   console.error(e);

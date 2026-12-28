@@ -60,10 +60,10 @@ button, input { font: inherit; color: inherit; }
 .edge-choice:hover { fill: rgba(247, 232, 196, 0.32); }
 .edge-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--pale); stroke-width: 9px; stroke-linejoin: round; pointer-events: none; }
 /* A piece slides to its place, flies in from the hand and out to a court. */
-.piece { transition: transform var(--slow) ease; }
-.piece-arrive { animation: arrive var(--slow) cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
-.piece-leave { animation: leave var(--slow) ease-in forwards; }
-.piece-fade { animation: fade var(--slow) ease-in forwards; }
+.piece { transition: transform var(--flight) ease; }
+.piece-arrive { animation: arrive var(--flight) cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+.piece-leave { animation: leave var(--flight) ease-in forwards; }
+.piece-fade { animation: fade var(--flight) ease-in forwards; }
 @keyframes arrive { from { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.8); } }
 @keyframes leave { 70% { opacity: 1; } to { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.4); opacity: 0; } }
 @keyframes fade { to { transform: translateY(-30px); opacity: 0; } }
@@ -109,10 +109,10 @@ button, input { font: inherit; color: inherit; }
 
 /* Popups. */
 .backdrop { position: fixed; inset: 0; z-index: var(--layer-popup); background: rgba(8, 12, 16, 0.7); display: grid; place-items: center; padding: var(--gap-3); }
-.popup { width: min(100%, 26rem); max-height: 100%; display: flex; flex-direction: column; background: var(--night-raised); border: 1px solid var(--line); box-shadow: var(--lifted); }
+.popup { width: min(100%, 26rem); max-height: calc(100dvh - 2 * var(--gap-3)); display: flex; flex-direction: column; background: var(--night-raised); border: 1px solid var(--line); box-shadow: var(--lifted); }
 .popup-wide { width: min(100%, 40rem); }
 .popup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-3); padding: var(--gap-2) var(--gap-2) var(--gap-2) var(--gap-4); border-bottom: 1px solid var(--line); }
-.popup-body { padding: var(--gap-4); overflow-y: auto; display: flex; flex-direction: column; gap: var(--gap-3); }
+.popup-body { padding: var(--gap-4); overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: var(--gap-3); }
 .menu { display: flex; flex-direction: column; gap: var(--gap-2); }
 .tally { display: flex; gap: var(--gap-5); font: 600 var(--text-xl)/1 var(--font); }
 .tally span { display: inline-flex; align-items: center; gap: var(--gap-1); }
@@ -122,6 +122,48 @@ button, input { font: inherit; color: inherit; }
 .rules-pieces span { display: inline-flex; align-items: center; gap: var(--gap-2); }
 .rules dt { font-weight: 600; margin-top: var(--gap-2); }
 .rules dd { color: var(--pale-dim); }
+
+/* The notice of a new version: over the start or the game, which stays in use, so a turn is never cut off. */
+.notice { position: fixed; top: calc(env(safe-area-inset-top, 0px) + var(--tap) + var(--gap-5)); left: 50%; z-index: var(--layer-notice); width: min(22rem, calc(100vw - 2 * var(--gap-4))); transform: translateX(-50%); padding: var(--gap-4); display: flex; flex-direction: column; gap: var(--gap-2); background: var(--night-high); border: 1px solid var(--sand); box-shadow: var(--lifted); animation: notice-in var(--slide) ease-out; }
+.notice .row { margin-top: var(--gap-2); }
+@keyframes notice-in { from { opacity: 0; transform: translate(-50%, calc(-1 * var(--gap-2))); } }
+
+/* The guide to the Home Screen: a phone that shows the taps, beside the steps in words. */
+.ah { display: flex; flex-direction: column; gap: var(--gap-3); }
+.ah-show { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--gap-5); align-items: start; }
+.ah-view { display: grid; justify-items: center; gap: var(--gap-3); }
+.ah-phone { display: block; width: 200px; height: 300px; font-family: var(--font); }
+.ah-steps button { display: flex; gap: var(--gap-3); width: 100%; min-height: var(--tap); padding: var(--gap-3); border: 0; border-left: 3px solid transparent; background: none; text-align: left; cursor: pointer; }
+.ah-steps button[aria-current] { border-left-color: var(--sand); background: var(--night-high); }
+.ah-num { flex: none; width: 1em; font-weight: 600; color: var(--sand); }
+.ah-steps small { display: block; margin-top: var(--gap-1); color: var(--pale-dim); font-size: var(--text-s); }
+@media (max-width: 640px) {
+  .ah-show { grid-template-columns: minmax(0, 1fr); gap: var(--gap-3); }
+  /* Smaller, with its button beside it: the steps in words stay in view under the picture. */
+  .ah-view { position: relative; }
+  .ah-phone { width: 160px; height: 240px; }
+  .ah-view .btn { position: absolute; right: 0; bottom: 0; }
+}
+/* A low screen: the smaller picture, still beside the steps. */
+@media (max-height: 520px) and (min-width: 641px) {
+  .ah-show { grid-template-columns: 160px minmax(0, 1fr); }
+  .ah-phone { width: 160px; height: 240px; }
+}
+/* The picture. Every moving part rests in its end state, so without motion each step still shows what it should. */
+.ah-layer { opacity: 0; transition: opacity var(--slide), transform var(--slide) ease-out; }
+.ah-rise { transform: translateY(60px); }
+.ah-layer.ah-on { opacity: 1; transform: none; }
+.ah-finger { transition: transform var(--slow) ease-in-out; }
+/* One film, step after step: these have times of their own. */
+.ah-press { animation: ah-press 1.1s 0.7s ease-in-out 2 both; }
+.ah-finger-last { opacity: 0; animation: ah-gone 0.3s 1.9s backwards; }
+.ah-open { transform-origin: 48px 124px; animation: ah-open 0.5s 2s ease-out backwards; }
+@keyframes ah-press { 0%, 100% { transform: scale(1); } 45% { transform: scale(0.6); } }
+@keyframes ah-gone { from { opacity: 1; } }
+@keyframes ah-open { from { opacity: 0; transform: scale(0.18); } }
+@media (prefers-reduced-motion: reduce) {
+  .notice, .ah * { animation: none !important; transition: none !important; }
+}
 
 /* A low screen (a phone on its side): the hand beside the map. */
 @media (max-height: 520px) and (min-width: 560px) {

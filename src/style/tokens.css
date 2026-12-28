@@ -32,10 +32,13 @@
   --corner-card: 10px;
   --lifted: 0 10px 30px rgba(0, 0, 0, 0.5);
   --quick: 120ms;
-  --slow: 650ms;
+  --slide: 250ms;
+  --slow: 500ms;
+  --flight: 650ms;
   --tap: 44px;
   --layer-tools: 5;
   --layer-popup: 20;
+  --layer-notice: 30;
   --layer-over: 1;
 
   /* The timeline of History: the height of its bar and of a player's row. */
