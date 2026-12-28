@@ -47,11 +47,11 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
   const ground = React.useMemo(() => ({ __html: groundMarkup() }), []);
   const can = (p: Pick) => choices.some((c) => samePick(c, p));
   const is = (p: Pick) => chosen.some((c) => samePick(c, p));
-  const press = (p: Pick) => ({
+  const press = (p: Pick, first?: () => void) => ({
     role: "button",
     tabIndex: 0,
-    onClick: () => onPick(p),
-    onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(p)),
+    onClick: () => (first?.(), onPick(p)),
+    onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), first?.(), onPick(p)),
   });
 
   const zoom = React.useContext(ZoomTo);
@@ -69,6 +69,11 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
     if (near !== null) release();
   }, [asking]);
 
+  /** The pieces a player tapped for the move in hand, the last first: of pieces that are alike, these are chosen and these move. */
+  const tapped = React.useRef<number[]>([]);
+  React.useEffect(() => {
+    if (!choices.length && !chosen.length) tapped.current = [];
+  });
   // The pieces as they lie, and which of them are on their way: see scene.ts.
   const svg = React.useRef<SVGSVGElement>(null);
   const [scene, setScene] = React.useState<Scene>(() => laidOut(state));
@@ -92,7 +97,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
     const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mid = tempo.card > 0 && !still ? between(scene.state, state) : null;
     coming.current = mid ? state : null;
-    shown = moved(scene, mid ?? state, ...places());
+    shown = moved(scene, mid ?? state, ...places(), tapped.current);
     setScene(shown);
   }
   React.useEffect(() => {
@@ -126,6 +131,14 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
     zoom?.to((mid((p) => p.x) + BESIDE) / (w + 2 * BESIDE), mid((p) => p.y) / h, STEP / (w + 2 * BESIDE));
   };
   const asked = choices.length > 0;
+  // Of followers that are alike in a region, the chosen one is the one that was tapped.
+  const takenIds = new Set<number>();
+  for (const c of chosen) {
+    if (c.k !== "piece") continue;
+    const alike = shown.pieces.filter((q) => q.region === c.region && q.faction === c.faction && !takenIds.has(q.id));
+    const mine = tapped.current.map((id) => alike.find((q) => q.id === id)).find((q) => q) ?? alike[0];
+    if (mine) takenIds.add(mine.id);
+  }
   /** Up off the board: a region that can be chosen, or is. */
   const up = (r: RegionId) => can({ k: "region", region: r }) || is({ k: "region", region: r });
 
@@ -217,13 +230,12 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
         </g>
       ))}
       {shown.pieces.map((p, i) => {
+        const taken = takenIds.has(p.id);
         const pick: Pick = { k: "piece", region: p.region, faction: p.faction };
         const open = can(pick);
-        // Of followers that are alike in a region, one is the chosen one: the first.
-        const taken = is(pick) && shown.pieces.find((q) => q.region === p.region && q.faction === p.faction) === p;
         const name = `${theme.factions[p.faction].name} in ${theme.regions[p.region]}`;
         return (
-          <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={open ? "piece piece-choice" : pieceAsked && !taken ? "piece piece-rest" : "piece"} data-piece={`${p.region}:${p.faction}`} aria-label={open ? name : undefined} {...(open ? press(pick) : {})}>
+          <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={open ? "piece piece-choice" : pieceAsked && !taken ? "piece piece-rest" : "piece"} data-piece={`${p.region}:${p.faction}`} data-id={p.id} aria-label={open ? name : undefined} {...(open ? press(pick, () => tapped.current.unshift(p.id)) : {})}>
             <g className={!p.from ? undefined : p.slid ? "piece-slide" : "piece-arrive"} style={p.from ? ({ "--dx": p.from[0] - p.x, "--dy": p.from[1] - p.y } as React.CSSProperties) : undefined}>
               {/* Room for a finger round the piece. */}
               <circle r={STEP / 2} fill="transparent" />

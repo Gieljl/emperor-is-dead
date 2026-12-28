@@ -106,4 +106,22 @@ describe("the pieces on the map", () => {
       }
     }
   });
+
+  it("of pieces that are alike, the one that was tapped is the one that leaves", () => {
+    const start = newGame(2, 7);
+    const scene = laidOut(start);
+    const r = REGIONS.find((x) => FACTIONS.some((f) => start.regions[x].followers[f] >= 3))!;
+    const f = FACTIONS.find((x) => start.regions[r].followers[x] >= 3)!;
+    const alike = scene.pieces.filter((p) => p.region === r && p.faction === f);
+    const next: GameState = JSON.parse(JSON.stringify(start));
+    next.regions[r].followers[f]--;
+    // Without a tap the last of them goes; with one, that one.
+    expect(step(scene, next).gone.map((g) => g.id)).toEqual([alike.at(-1)!.id]);
+    for (const tap of alike) {
+      const after = moved(scene, next, () => HAND, () => COURT, () => SUPPLY, [tap.id]);
+      expect(after.gone.map((g) => g.id)).toEqual([tap.id]);
+      expect(after.pieces.filter((p) => p.region === r && p.faction === f).map((p) => p.id)).toEqual(alike.filter((p) => p !== tap).map((p) => p.id));
+      sound(after);
+    }
+  });
 });

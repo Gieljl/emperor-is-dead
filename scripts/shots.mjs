@@ -46,7 +46,8 @@ try {
       for (const tap of taps) {
         // A region is tapped on its name: the middle of its outline may lie outside it.
         // A card further along the hand comes into view first, and what a tap moves comes to rest.
-        await page.locator(tap).first().scrollIntoViewIfNeeded();
+        // A piece that sways never comes to rest, and needs no scrolling.
+        await page.locator(tap).first().scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});
         await page.waitForTimeout(700);
         const region = (await page.locator(tap).first().getAttribute("data-region")) ?? (await page.locator(tap).first().getAttribute("data-near"));
         const box = await (region ? page.locator(`[data-name="${region}"]`) : page.locator(tap).first()).boundingBox();

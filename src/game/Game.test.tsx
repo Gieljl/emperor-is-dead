@@ -114,6 +114,31 @@ describe("the game on screen", () => {
     close();
   });
 
+  it("chooses and moves the very follower that was tapped, of followers that are alike", () => {
+    const close = open();
+    people(2);
+    click($("[data-start]"));
+    click($("[data-card=manoeuvre]"));
+    // Of followers that are alike in a region, the last is tapped.
+    const kinds = [...new Set(all(".piece-choice").map((p) => p.dataset.piece!))];
+    const kind = kinds.find((k) => all(`[data-piece="${k}"]`).length > 1)!;
+    const alike = all(`[data-piece="${kind}"]`);
+    const ids = alike.map((p) => p.dataset.id!);
+    const id = ids.at(-1)!;
+    click(alike.at(-1));
+    expect(all(".ring-chosen")).toHaveLength(1);
+    expect($(`[data-id="${id}"] .ring-chosen`)).not.toBeNull();
+    // Back, and the first of them: now that one, and it is the one that goes when the swap is made.
+    click($("[data-back]"));
+    click($(`[data-id="${ids[0]}"]`));
+    expect($(`[data-id="${id}"] .ring-chosen`)).toBeNull();
+    expect($(`[data-id="${ids[0]}"] .ring-chosen`)).not.toBeNull();
+    click(all(".piece-choice").find((p) => p.dataset.piece!.split(":")[1] !== kind.split(":")[1]));
+    expect($(`[data-id="${ids[0]}"]`)).toBeNull();
+    expect(ids.slice(1).every((x) => $(`[data-id="${x}"]`)!.dataset.piece === kind)).toBe(true);
+    close();
+  });
+
   it("plays a card step by step, steps back, and takes the move back", () => {
     const close = open();
     people(2);
