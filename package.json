@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:browser": "node scripts/play.mjs",
+    "test:online": "node scripts/online.mjs",
     "trial": "vite --config trial/vite.config.ts",
     "trial:build": "vite build --config trial/vite.config.ts",
     "shots": "node scripts/shots.mjs"

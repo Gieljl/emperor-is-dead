@@ -7,6 +7,10 @@
 - No emoji on the screen: signs are drawn (`pieces.tsx`). Colours and sizes have a name in `src/style/tokens.css`.
 - A change to the screen is played in Chrome before it ships: `yarn build && yarn test:browser --shots`, and look at `shots/`. It must fit a phone of 320 px wide, a phone on its side and a computer.
 - A game on a device (`emperor:v1`, see `saved.ts`) must still open after an update: it is replayed from its moves, so a change to the rules or to a `Move` needs a way to read the old ones.
+- An online game is kept on the server the same way, as its start and its moves (`server/src/match.ts`), and a device remembers its games in `emperor:online`: both must still open after an update. What the server stores more goes through `upgradeMatch`.
+- The rules of online play (invites, clocks, passing on, leaving, chat, rematch, another device, notifications) are plain functions in `server/src/match.ts` and `waitingRoom.ts` with a test each; `worker.ts` only stores and sends. A change there is played by browsers: `yarn test:online`.
+- The server never runs the computer opponent: a Worker on the free plan has no time for it. A seat that leaves a game for three or four passes from then on.
+- A notification has no name of the publisher's game in it, and `public/sw.js` only shows notifications: it keeps no files, so it cannot hold back an update.
 
 ## How the game looks
 

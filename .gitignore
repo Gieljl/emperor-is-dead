@@ -5,3 +5,5 @@ shots
 *.log
 /map
 /shots
+dist-online
+.wrangler

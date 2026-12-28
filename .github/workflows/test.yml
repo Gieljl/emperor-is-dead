@@ -24,3 +24,7 @@ jobs:
       # Whole games in Chrome, tapped on a phone, a phone on its side and a computer.
       - run: yarn playwright-core install --with-deps chromium
       - run: CHROME= yarn test:browser
+      # Two browsers play a whole online game against the server on this machine.
+      - run: yarn install --frozen-lockfile && yarn typecheck
+        working-directory: server
+      - run: CHROME= yarn test:online

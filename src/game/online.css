@@ -1,0 +1,26 @@
+/* Online: the list of games, the invite, and what the table says about the connection. */
+.games { list-style: none; display: flex; flex-direction: column; gap: var(--gap-2); }
+.game { width: 100%; min-height: var(--tap); padding: var(--gap-2) var(--gap-3); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--gap-3); align-items: baseline; text-align: left; background: var(--night-raised); border: 1px solid var(--line); border-radius: var(--corner); cursor: pointer; transition: background var(--quick); }
+.game:hover { background: var(--night-high); }
+.game strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.game span { grid-column: 1; font-size: var(--text-s); color: var(--pale-dim); }
+.game small { grid-column: 2; grid-row: 1; font-size: var(--text-xs); color: var(--pale-dim); }
+.game-turn { border-color: var(--sand); }
+.game-turn span { color: var(--pale); }
+.clock { font-variant-numeric: tabular-nums; }
+.link { min-height: var(--tap); padding: 0 var(--gap-3); background: var(--night-raised); border: 1px solid var(--line); border-radius: var(--corner); font-size: var(--text-s); }
+.trouble { font-size: var(--text-s); color: var(--pale); padding: var(--gap-2) var(--gap-3); border: 1px solid var(--line); border-left: 3px solid var(--sand); }
+label.field { cursor: text; }
+.court-turn .court-cards { color: var(--pale); }
+label.field span { width: auto; white-space: nowrap; }
+/* The chat of the table, in its popup. */
+.chat { list-style: none; display: flex; flex-direction: column; gap: var(--gap-2); max-height: 40vh; overflow-y: auto; }
+.chat li { font-size: var(--text-s); overflow-wrap: anywhere; }
+.chat strong { color: var(--pale-dim); font-weight: 600; margin-right: var(--gap-1); }
+.chat-mine strong { color: var(--sand); }
+.chat-say { display: flex; gap: var(--gap-2); margin-top: var(--gap-3); }
+.chat-say input { flex: 1; min-width: 0; min-height: var(--tap); padding: 0 var(--gap-3); background: var(--night-raised); border: 1px solid var(--line); border-radius: var(--corner); }
+/* Something new in the chat: a mark on the menu button, in the colour of the spice. */
+[data-menu][data-unread] { position: relative; }
+[data-menu][data-unread]::after { content: ""; position: absolute; top: var(--gap-1); right: var(--gap-1); width: var(--gap-2); height: var(--gap-2); border-radius: 50%; background: var(--sand); }
+[data-chat] small { color: var(--sand); }
