@@ -156,9 +156,16 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
           <End theme={theme} state={live} names={names} onNew={() => onChange(null)} onBack={lookBack} />
         ) : (
           <>
-            <p className="prompt" data-prompt aria-live="polite">
-              {prompt}
-            </p>
+            <div className="turn">
+              <p className="prompt" data-prompt aria-live="polite">
+                {prompt}
+              </p>
+              {!looking && !sel && !computer && (
+                <button className="btn" onClick={pass} data-pass>
+                  Pass
+                </button>
+              )}
+            </div>
             {looking ? (
               <LookBack
                 theme={theme}
@@ -193,10 +200,6 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
                     <span>{theme.cards[card].text}</span>
                   </button>
                 ))}
-                <button className="card card-pass" onClick={pass} data-pass>
-                  <strong>Pass</strong>
-                  <span>{live.passes === names.length - 1 ? `Decides ${theme.regions[contested(live)!]} now.` : "Keep your cards. When all pass in a row, the next region is decided."}</span>
-                </button>
               </div>
             )}
           </>
