@@ -2,7 +2,8 @@
    and two more buttons on the map turn on the timeline and the log. */
 
 /* The buttons on the map: a sign with its name under it. One that is on is filled. */
-.map-tools { position: absolute; right: var(--gap-2); bottom: var(--gap-2); z-index: var(--layer-tools); display: flex; gap: var(--gap-1); }
+/* They stand beside the buttons that zoom: the rock of the Great Houses lies in the other corner. */
+.map-tools { position: absolute; left: calc(2 * var(--gap-2) + 3 * var(--tap) + 2 * var(--gap-1)); bottom: var(--gap-2); z-index: var(--layer-tools); display: flex; gap: var(--gap-1); }
 .tool { width: var(--tool-w); height: var(--tap); padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 600 var(--text-xs)/1 var(--font); }
 .tool svg { display: block; }
 .tool[aria-pressed="true"], .tool[aria-pressed="true"]:hover { background: var(--pale); border-color: var(--pale); color: var(--night); }
@@ -104,3 +105,5 @@ button.told:hover { background: var(--night-raised); }
   .table[data-log-open] .side { display: none; }
   .story { height: 28dvh; padding-bottom: max(var(--gap-2), env(safe-area-inset-bottom)); }
 }
+/* A low screen: the map fills its room to the left edge, so there they stand in the right corner. */
+@media (max-height: 520px) and (min-width: 560px) { .map-tools { left: auto; right: var(--gap-2); } }
