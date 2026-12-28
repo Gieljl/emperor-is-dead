@@ -1,5 +1,6 @@
 import { BORDERS, REGIONS } from "../engine/data";
 import { ARRAKIS } from "./arrakis";
+import { LANDING, landingRock } from "./draw";
 import { distance, inside, linesOf, outline } from "./geometry";
 
 describe("the map of Arrakis", () => {
@@ -34,5 +35,23 @@ describe("the map of Arrakis", () => {
         expect(inside(at, shapes[r]), `${r} ${spot}`).toBe(true);
         expect(distance(at, shapes[r]), `${r} ${spot}`).toBeGreaterThan(room);
       }
+  });
+  it("has a landing rock that stands apart: in the open sand, clear of the coast, with its places on it", () => {
+    const coast = outline(lines, ARRAKIS.coast);
+    const rock = landingRock();
+    for (const p of rock) {
+      expect(inside(p, coast)).toBe(false);
+      expect(distance(p, coast)).toBeGreaterThan(20);
+      // The bottom of the board is the bottom of the map; the round cards stand to the right of it.
+      expect(p[1]).toBeLessThan(ARRAKIS.size[1] - 60);
+    }
+    expect(LANDING).toHaveLength(3);
+    for (const p of LANDING) {
+      expect(inside(p, rock)).toBe(true);
+      expect(distance(p, rock)).toBeGreaterThan(24);
+    }
+    // The counters lie beside each other, not on each other.
+    expect(Math.hypot(LANDING[0][0] - LANDING[1][0], LANDING[0][1] - LANDING[1][1])).toBeGreaterThan(60);
+    expect(Math.hypot(LANDING[1][0] - LANDING[2][0], LANDING[1][1] - LANDING[2][1])).toBeGreaterThan(60);
   });
 });
