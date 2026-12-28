@@ -78,13 +78,31 @@ describe("the game on screen", () => {
     people(2);
     click($("[data-start]"));
     click($("[data-card=assemble]"));
-    expect($("[data-prompt]")!.textContent).toBe("Choose a region for 1 Fremen.");
+    // The card is taken up, and its three followers lie on it: the first is taken up to go to the map.
+    expect($("[data-hand]")).toBeNull();
+    expect($("[data-chosen=assemble] .face-text")!.textContent).toBe(DUNE.cards.assemble.text);
+    expect(all("[data-tray]").map((t) => t.dataset.tray)).toEqual(["scottish", "welsh", "english"]);
+    const supply = () => all("[data-supply]").map((n) => Number(n.textContent));
+    expect(supply()).toEqual(Object.values(replay(stored())[0].supply).map((n) => n - 1));
+    const other = ", or take up another follower from the card";
+    expect($("[data-prompt]")!.textContent).toBe(`Choose a region for 1 Fremen${other}.`);
     expect(all(".edge-choice")).toHaveLength(8);
     click($(".edge-choice"));
-    expect($("[data-prompt]")!.textContent).toBe("Choose a region for 1 Harkonnen.");
+    expect($("[data-prompt]")!.textContent).toBe(`Choose a region for 1 Harkonnen${other}.`);
+    expect(all("[data-tray]")).toHaveLength(2);
     click($("[data-back]"));
-    expect($("[data-prompt]")!.textContent).toBe("Choose a region for 1 Fremen.");
-    for (let i = 0; i < 3; i++) click($(".edge-choice"));
+    expect($("[data-prompt]")!.textContent).toBe(`Choose a region for 1 Fremen${other}.`);
+    // In the order the player wants: the Atreides first, then the Fremen, and the Harkonnen that is left.
+    click($("[data-take=english]"));
+    expect($("[data-take=english]")!.getAttribute("aria-pressed")).toBe("true");
+    expect($("[data-prompt]")!.textContent).toBe(`Choose a region for 1 Atreides${other}.`);
+    click($(".edge-choice"));
+    expect(all("[data-tray]").map((t) => t.dataset.tray)).toEqual(["scottish", "welsh"]);
+    click($(".edge-choice"));
+    expect($("[data-prompt]")!.textContent).toBe("Choose a region for 1 Harkonnen.");
+    expect($("[data-take]")).toBeNull();
+    click($(".edge-choice"));
+    expect(all("[data-tray]")).toHaveLength(0);
     expect($("[data-prompt]")!.textContent).toBe("Choose a follower to summon to your court.");
     expect($("[data-confirm]")!.hasAttribute("disabled")).toBe(true);
     click($(".piece-choice"));
@@ -153,7 +171,8 @@ describe("the game on screen", () => {
     click($("[data-start]"));
     click($("[data-pass]"));
     expect($("[data-prompt]")!.textContent).toBe("Computer is thinking.");
-    expect($("[data-hand]")).toBeNull();
+    // The person's hand stays in view while the computer thinks, and cannot be played.
+    expect(all("[data-card]:disabled")).toHaveLength(8);
     act(() => vi.advanceTimersByTime(pace.think));
     expect(stored().moves).toHaveLength(2);
     expect($("[data-news]")!.textContent).toMatch(/^Computer p/);

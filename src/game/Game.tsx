@@ -1,13 +1,14 @@
 import * as React from "react";
 import { chooseMove } from "./ai/ai";
 import { BOARD_ASPECT, Board } from "./Board";
-import { CardId, FACTIONS } from "./engine/data";
+import { CardFace, From, RisenCard, Tray } from "./Cards";
+import { CardId, FACTIONS, Faction } from "./engine/data";
 import { GameState, Move, Summon, afterEffect, applyMove, contested, summonsOf, teamsOf } from "./engine/engine";
 import { Log, LookBack, loadLogOpen, storeLogOpen } from "./History";
 import { Modal } from "./Modal";
 import { NewVersion } from "./NewVersion";
-import { PieceIcon, Sign } from "./pieces";
-import { Pick, nextPicks, previewOf, waysOf } from "./play/picks";
+import { PieceIcon, Sign, Woods } from "./pieces";
+import { Pick, nextPicks, onCard, placedBy, previewOf, putTogether, waysOf } from "./play/picks";
 import { storyOf } from "./play/story";
 import { Rulebook } from "./Rulebook";
 import { Saved, loadSaved, replay, storeSaved } from "./saved";
@@ -22,12 +23,16 @@ export function Game({ theme }: { theme: Theme }) {
   React.useEffect(() => storeSaved(saved), [saved]);
   return (
     <>
+      <Woods theme={theme} />
       {saved ? <Table theme={theme} saved={saved} onChange={setSaved} onRules={() => setRules(true)} /> : <Setup theme={theme} onStart={setSaved} onRules={() => setRules(true)} />}
       {rules && <Rulebook theme={theme} onClose={() => setRules(false)} />}
       <NewVersion />
     </>
   );
 }
+
+/** A follower from the supply is put into a region: on the map that is a tap on the region. */
+const onMap = (p: Pick): Pick => (p.k === "put" ? { k: "region", region: p.region } : p);
 
 /** How long the computer waits before it moves, so that its move can be followed. */
 export const pace = { think: 900 };
@@ -39,6 +44,10 @@ interface Sel {
   card: CardId;
   picks: Pick[];
   summon: Summon | null;
+  /** The follower on the card that was taken up, to go to the map next. */
+  held?: Faction;
+  /** The last tap was Back: what it put down goes back where it came from. */
+  undone?: boolean;
 }
 
 type Popup = null | "menu" | "pass" | "struggle" | "leave";
@@ -96,16 +105,24 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
   // Who sits at this side of the table: the person to move, or the last person who moved.
   const person = (i: number) => !saved.computers?.[i];
   const me = person(seat) ? seat : ([...saved.moves].reverse().find((m) => person(m.seat))?.seat ?? Math.max(0, names.findIndex((_, i) => person(i))));
+  // The followers a card places lie on it. One is taken up, the first unless another was tapped, and goes to the region tapped next.
+  const places = !!sel && ways.some((w) => w.picks.some((p) => p.k === "put"));
+  const lying = sel && places ? onCard(live, sel.card, sel.picks) : [];
+  const held = !effect && lying.length ? (sel!.held && lying.includes(sel!.held) ? sel!.held : lying[0]) : undefined;
+  /** The move whose news was tapped away. */
+  const [read, setRead] = React.useState(-1);
+  /** Where the card lay in the hand, for its way up. */
+  const from = React.useRef<From>(null);
   const pass = () => (live.passes === names.length - 1 ? setPopup("pass") : commit({ t: "pass", seat }));
-  const stepBack = () => sel && setSel(sel.summon ? { ...sel, summon: null } : sel.picks.length ? { ...sel, picks: sel.picks.slice(0, -1) } : null);
+  const stepBack = () => sel && setSel(sel.summon ? { ...sel, summon: null, undone: true } : sel.picks.length ? { ...sel, picks: sel.picks.slice(0, -1), held: undefined, undone: true } : null);
   const onPick = (p: Pick) => {
     if (!sel || looking) return;
-    if (!effect) setSel({ ...sel, picks: [...sel.picks, p] });
-    else if (p.k === "piece") setSel({ ...sel, summon: { region: p.region, faction: p.faction } });
+    if (!effect) setSel({ ...sel, picks: [...sel.picks, held && p.k === "region" ? { k: "put", region: p.region, faction: held } : p], held: undefined, undone: false });
+    else if (p.k === "piece") setSel({ ...sel, summon: { region: p.region, faction: p.faction }, undone: false });
   };
 
-  const choices: Pick[] = looking || !sel || move ? [] : effect ? summons.map((s) => ({ k: "piece", ...s })) : step!.choices;
-  const chosen: Pick[] = sel && !effect ? sel.picks : [];
+  const choices: Pick[] = looking || !sel || move ? [] : effect ? summons.map((s) => ({ k: "piece", ...s })) : step!.choices.filter((c) => c.k !== "put" || c.faction === held).map(onMap);
+  const chosen: Pick[] = sel && !effect ? sel.picks.map(onMap) : [];
   const prompt = looking
     ? `Looking back: ${back === 0 ? "the start of the game" : `move ${back} of ${states.length - 1}`}.`
     : live.result
@@ -117,16 +134,16 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
             ? `${names[seat]}: play a card or pass.`
           : `${names[seat]} has no cards left, and passes.`
         : move
-          ? `${theme.cards[sel.card].name}${sel.summon ? `, and ${names[seat]} summons the ${theme.factions[sel.summon.faction].name} follower from ${theme.regions[sel.summon.region]}` : ""}. Confirm?`
+          ? `${theme.cards[sel.card].name}${sel.summon ? `, and summon the ${theme.factions[sel.summon.faction].name} from ${theme.regions[sel.summon.region]}` : ""}. Confirm?`
           : effect
             ? `${effect.t === "none" ? `${theme.cards[sel.card].name} has no effect now. ` : ""}Choose a follower to summon to your court.`
-            : promptText(theme, live, sel.card, sel.picks, step!.choices);
+            : promptText(theme, live, sel.card, sel.picks, step!.choices, held);
 
   const struggle = live.events.find((e) => e.t === "struggle");
   const last = live.events.filter((e) => e.t !== "end").map((e) => eventText(theme, names, e, live));
 
   return (
-    <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={logOpen ? "" : undefined}>
+    <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={logOpen ? "" : undefined} data-card-up={sel && !looking ? "" : undefined}>
       <header className="bar">
         <button className="btn btn-icon" onClick={() => setPopup("menu")} aria-label="Menu" data-menu>
           <Sign name="menu" />
@@ -137,74 +154,109 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
 
       <div className="map">
         <ZoomPan aspect={BOARD_ASPECT}>
-          <Board theme={theme} state={shown} choices={choices} chosen={chosen} onPick={onPick} seat={sel || looking ? seat : (saved.moves.at(-1)?.seat ?? seat)} />
+          <Board theme={theme} state={shown} choices={choices} chosen={chosen} onPick={onPick} seat={sel || looking ? seat : (saved.moves.at(-1)?.seat ?? seat)} back={sel?.undone} />
         </ZoomPan>
       </div>
 
-      <section className="side">
-        <Courts theme={theme} state={shown} names={names} seats={[me]} turn={live.result ? -1 : seat} />
-        {!sel && !looking && last.length > 0 && !live.result && (
-          <p className="news" data-news>
-            {last.join(" ")}
-          </p>
-        )}
-        {looking && <Log theme={theme} names={names} story={story} at={back} onGo={setBack} last={live} />}
-      </section>
+      {!sel && !looking && last.length > 0 && !live.result && read !== saved.moves.length && (
+        // What the last move did lies over the head of the map, which keeps its size from turn to turn. A tap puts it away.
+        <button className="news" onClick={() => setRead(saved.moves.length)} data-news>
+          {last.join(" ")}
+        </button>
+      )}
 
       <footer className="foot">
         {live.result && !looking ? (
           <End theme={theme} state={live} names={names} onNew={() => onChange(null)} onBack={lookBack} />
-        ) : (
+        ) : looking ? (
           <>
             <div className="turn">
               <p className="prompt" data-prompt aria-live="polite">
                 {prompt}
               </p>
-              {!looking && !sel && !computer && (
+            </div>
+            <LookBack
+              theme={theme}
+              names={names}
+              story={story}
+              at={back}
+              onGo={setBack}
+              logOpen={logOpen}
+              onLog={(open) => (setLogOpen(open), storeLogOpen(open))}
+              onLeave={() => setBack(null)}
+            />
+          </>
+        ) : sel ? (
+          // The card rises out of the hand, over the foot of the map. Beside it: what is asked, Back and Confirm.
+          <div className="play play-card">
+            <RisenCard key={sel.index} theme={theme} card={sel.card} from={from.current}>
+              {places && (
+                <Tray
+                  theme={theme}
+                  factions={placedBy(live, sel.card).map((faction) => ({ faction, n: putTogether(live, sel.card, faction) }))}
+                  lying={lying}
+                  held={held}
+                  onHold={(f) => setSel({ ...sel, held: f })}
+                />
+              )}
+            </RisenCard>
+            <div className="orders">
+              <p className="prompt" data-prompt aria-live="polite">
+                {prompt}
+              </p>
+              <div className="row">
+                <button className="btn" onClick={stepBack} data-back>
+                  {sel.picks.length || sel.summon ? "Back" : "Cancel"}
+                </button>
+                <button className="btn btn-main" disabled={!move} onClick={() => move && commit(move)} data-confirm>
+                  Confirm
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="play">
+            <div className="turn">
+              <p className="prompt" data-prompt aria-live="polite">
+                {prompt}
+              </p>
+              {!computer && (
                 <button className="btn" onClick={pass} data-pass>
                   Pass
                 </button>
               )}
             </div>
-            {looking ? (
-              <LookBack
-                theme={theme}
-                names={names}
-                story={story}
-                at={back}
-                onGo={setBack}
-                logOpen={logOpen}
-                onLog={(open) => (setLogOpen(open), storeLogOpen(open))}
-                onLeave={() => setBack(null)}
-              />
-            ) : sel ? (
-              // The card in hand takes the place of the hand: the map gets the room while it is tapped.
-              <div className="chosen" data-chosen={sel.card}>
-                <p>
-                  <strong>{theme.cards[sel.card].name}.</strong> {theme.cards[sel.card].text}
-                </p>
-                <div className="row">
-                  <button className="btn" onClick={stepBack} data-back>
-                    {sel.picks.length || sel.summon ? "Back" : "Cancel"}
+            {/* While the computer thinks, the hand of the person at this side of the table stays in view. */}
+            <div className="hand" data-hand data-n={live.players[computer ? me : seat].hand.length}>
+              {live.players[computer ? me : seat].hand.map((card, i) => (
+                <span key={i} className="hand-place">
+                  <button
+                    className="card"
+                    disabled={!!computer}
+                    aria-label={`${theme.cards[card].name}. ${theme.cards[card].text}`}
+                    onClick={(e) => {
+                      const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
+                      from.current = { left, top, width, height };
+                      setSel({ index: i, card, picks: [], summon: null });
+                    }}
+                    data-card={card}
+                  >
+                    <CardFace theme={theme} card={card} />
                   </button>
-                  <button className="btn btn-main" disabled={!move} onClick={() => move && commit(move)} data-confirm>
-                    Confirm
-                  </button>
-                </div>
-              </div>
-            ) : computer ? null : (
-              <div className="hand" data-hand>
-                {live.players[seat].hand.map((card, i) => (
-                  <button key={i} className="card" onClick={() => setSel({ index: i, card, picks: [], summon: null })} data-card={card}>
-                    <strong>{theme.cards[card].name}</strong>
-                    <span>{theme.cards[card].text}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
+                </span>
+              ))}
+            </div>
+          </div>
         )}
       </footer>
+
+      <section className="side">
+        <div className="mine">
+          <Courts theme={theme} state={shown} names={names} seats={[me]} turn={live.result ? -1 : seat} />
+          <Supply theme={theme} count={(f) => shown.supply[f] - (lying.includes(f) ? putTogether(live, sel!.card, f) : 0)} />
+        </div>
+        {looking && <Log theme={theme} names={names} story={story} at={back} onGo={setBack} last={live} />}
+      </section>
 
       {popup === "pass" && (
         <Modal title="Decide the region?" onClose={() => setPopup(null)}>
@@ -302,6 +354,22 @@ function Courts({ theme, state, names, seats, turn }: { theme: Theme; state: Gam
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The supply: the followers no region and no court has. Those a card places come from here. */
+function Supply({ theme, count }: { theme: Theme; count: (f: Faction) => number }) {
+  return (
+    <div className="supply" aria-label="The supply" data-supply-box>
+      <small>Supply</small>
+      <span className="court-row">
+        {FACTIONS.map((f) => (
+          <span key={f} className="court-n" aria-label={`${count(f)} ${theme.factions[f].name}`} data-supply={f}>
+            <PieceIcon theme={theme} faction={f} /> {count(f)}
+          </span>
+        ))}
+      </span>
+    </div>
   );
 }
 

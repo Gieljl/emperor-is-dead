@@ -18,6 +18,18 @@ const SCREENS = [
   { name: "computer", width: 1280, height: 800, players: 4, against: "normal" },
 ];
 
+/** The card taken up, its text and the buttons beside it are whole and on the screen. */
+const risen = (page) =>
+  page.evaluate(() => {
+    const on = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+    };
+    const card = document.querySelector(".risen");
+    const text = card.querySelector(".face-text").getBoundingClientRect();
+    return on(card) && text.bottom <= card.getBoundingClientRect().bottom && [...document.querySelectorAll(".orders .prompt, .orders .btn")].every(on);
+  });
+
 let seed = 7;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed / 2 ** 31);
 const any = (list) => list[Math.floor(random() * list.length)];
@@ -36,6 +48,12 @@ async function play(browser, screen) {
   await shot("2-first-turn");
   let moves = 0;
   let half = false;
+  // The cards of the hand: each shows an edge wide enough to tap, and its name fits on it.
+  const hand = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll("[data-hand] [data-card]")].map((c) => [c.getBoundingClientRect(), c.querySelector(".face-name")]);
+    return { step: cards[1][0].left - cards[0][0].left, right: cards.at(-1)[0].right, names: cards.every(([c, n]) => n.scrollWidth <= n.clientWidth && n.getBoundingClientRect().bottom <= c.bottom) };
+  });
+  if (hand.step < 30 || hand.right > screen.width || !hand.names) throw new Error(`${screen.name}: the hand does not fit: ${JSON.stringify(hand)}`);
   for (; moves < 200; moves++) {
     // The computer may be thinking: wait until the screen asks for something again.
     await page.locator("[data-end], [data-struggle-ok], [data-pass]").first().waitFor();
@@ -46,16 +64,25 @@ async function play(browser, screen) {
       continue;
     }
     const cards = await page.locator("[data-hand] [data-card]").count();
+    const was = JSON.stringify(await page.locator(".zoom-box").boundingBox());
     // Pass more often than not, so that struggles come while cards are left.
     if (!cards || random() < 0.45) {
       await page.locator("[data-pass]").click();
       if (await page.locator("[data-pass-yes]").count()) await page.locator("[data-pass-yes]").click();
       continue;
     }
-    await page.locator("[data-hand] [data-card]").nth(Math.floor(random() * cards)).click();
+    // A card that lies under another is tapped on the edge that shows.
+    await page.locator("[data-hand] [data-card]").nth(Math.floor(random() * cards)).click({ position: { x: 12, y: 60 } });
+    const map = async () => JSON.stringify(await page.locator(".zoom-box").boundingBox());
+    if (was !== (await map())) throw new Error(`${screen.name}: the map moved when a card was taken up`);
+    if (!(await risen(page))) throw new Error(`${screen.name}: the card taken up does not fit the screen`);
+    if (shots && moves === 3) await page.waitForTimeout(450), await shot("3a-followers-arrive");
     // Tap what is offered until the move can be confirmed.
     for (let taps = 0; taps < 12; taps++) {
       if (await page.locator("[data-confirm]:enabled").count()) break;
+      // The followers on the card go to the map in any order: now and then another one first.
+      const others = await page.locator("[data-take][aria-pressed=false]").all();
+      if (others.length && random() < 0.5) await any(others).click();
       const offered = await page.locator(".edge-choice, .piece-choice").all();
       if (!offered.length) throw new Error(`${screen.name}: nothing to tap: ${await page.locator("[data-prompt]").innerText()}`);
       if (moves === 3 && taps === 0) await shot("3-choosing");
@@ -143,6 +170,70 @@ async function start(browser, screen) {
   await page.close();
 }
 
+// Every card of the hand is taken up and put back, and Assemble is played with its followers in an order of the player's own.
+async function cards(browser, screen) {
+  const page = await browser.newPage({ viewport: { width: screen.width, height: screen.height }, hasTouch: screen.name !== "computer", deviceScaleFactor: shots ? 2 : 1 });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const shot = async (name) => shots && (await page.screenshot({ path: `shots/${screen.name}-card-${name}.png` }));
+  await page.goto(url);
+  await page.getByRole("radio", { name: "2 players" }).click();
+  await page.locator('[data-kind="1"]').selectOption("");
+  await page.locator("[data-start]").click();
+  const map = async () => JSON.stringify(await page.locator(".zoom-box").boundingBox());
+  const was = await map();
+  const names = await page.locator("[data-hand] [data-card]").evaluateAll((list) => list.map((c) => c.dataset.card));
+  for (const [i, name] of names.entries()) {
+    if (names.indexOf(name) < i) continue;
+    await page.locator("[data-hand] [data-card]").nth(i).click({ position: { x: 12, y: 60 } });
+    await page.waitForTimeout(shots ? 1300 : 300);
+    if (!(await risen(page))) throw new Error(`${screen.name}: ${name} taken up does not fit the screen`);
+    if ((await map()) !== was) throw new Error(`${screen.name}: the map moved when ${name} was taken up`);
+    await shot(name);
+    await page.locator("[data-back]").click();
+  }
+  // Assemble: the followers come from the supply, and the last of them goes to the map first.
+  const supply = () => page.locator("[data-supply]").evaluateAll((list) => list.map((n) => Number(n.textContent)));
+  const before = await supply();
+  await page.locator("[data-hand] [data-card=assemble]").first().click({ position: { x: 12, y: 60 } });
+  if (shots) await page.waitForTimeout(520), await shot("followers-on-their-way");
+  await page.waitForTimeout(900);
+  const lying = await page.locator("[data-tray]").count();
+  if ((await supply()).reduce((a, b) => a + b) !== before.reduce((a, b) => a + b) - lying) throw new Error(`${screen.name}: the followers on the card are still counted in the supply`);
+  const boxes = await page.locator("[data-take]").evaluateAll((list) => list.map((b) => b.getBoundingClientRect().width));
+  if (boxes.some((w) => w < 44)) throw new Error(`${screen.name}: a follower on the card is too small to tap`);
+  const last = page.locator("[data-take]").last();
+  const faction = await last.getAttribute("data-take");
+  await last.click();
+  await shot("another-first");
+  const region = await page.locator(".edge-choice").first().getAttribute("data-region");
+  const tap = async () => {
+    const box = await page.locator(`[data-name="${await page.locator(".edge-choice").first().getAttribute("data-region")}"]`).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const there = () => page.locator(`[data-piece="${region}:${faction}"]`).count();
+  const count = await there();
+  await tap();
+  if ((await there()) !== count + 1) throw new Error(`${screen.name}: the follower taken up did not go to the region`);
+  if (shots) await page.waitForTimeout(260), await shot("to-the-map");
+  await page.waitForTimeout(700);
+  await shot("one-placed");
+  // Back: it lies on the card again.
+  await page.locator("[data-back]").click();
+  if ((await page.locator("[data-tray]").count()) !== lying) throw new Error(`${screen.name}: Back did not put the follower on the card again`);
+  for (let i = 0; i < lying; i++) await tap();
+  await page.locator(".piece-choice").first().click();
+  await page.waitForTimeout(shots ? 800 : 0);
+  await shot("confirm");
+  await page.locator("[data-confirm]").click();
+  await page.locator("[data-news]").waitFor();
+  await page.waitForTimeout(shots ? 800 : 0);
+  await shot("next-turn");
+  if ((await map()) !== was) throw new Error(`${screen.name}: the map moved from one turn to the next`);
+  if (errors.length) throw new Error(`${screen.name}: ${errors.join("; ")}`);
+  await page.close();
+}
+
 let failed = false;
 // CHROME names another Chrome than the one Playwright installed.
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {});
@@ -152,7 +243,7 @@ try {
     if (await fetch(url).then((r) => r.ok, () => false)) break;
     await new Promise((r) => setTimeout(r, 250));
   }
-  await Promise.all(SCREENS.map((s) => start(browser, s).then(() => play(browser, s)).catch(async (e) => { for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `shots/failed-${p.viewportSize().width}.png` }).catch(() => {}); throw new Error(`${s.name}: ${e.message}`); })));
+  await Promise.all(SCREENS.map((s) => start(browser, s).then(() => cards(browser, s)).then(() => play(browser, s)).catch(async (e) => { for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `shots/failed-${p.viewportSize().width}.png` }).catch(() => {}); throw new Error(`${s.name}: ${e.message}`); })));
 } catch (e) {
   failed = true;
   console.error(e);

@@ -68,7 +68,7 @@ const MOST = 8;
  * faction arrives in another has moved there. Other new pieces come from `hand()`, and
  * other pieces taken from an undecided region go to `court()`.
  */
-export function moved(scene: Scene, state: GameState, hand: () => At, court: () => At): Scene {
+export function moved(scene: Scene, state: GameState, hand: (faction: Faction, nth: number) => At, court: () => At): Scene {
   let changes = 0;
   for (const r of REGIONS) for (const f of FACTIONS) changes += Math.abs(wanted(state, r, f) - wanted(scene.state, r, f));
   // A power struggle clears a region: that is a few pieces more, and still a move.
@@ -92,13 +92,17 @@ export function moved(scene: Scene, state: GameState, hand: () => At, court: () 
     }
     pieces.push(...stay);
   }
+  /** How many of a faction came from the hand: each lies in a place of its own there. */
+  const fromHand = new Map<Faction, number>();
   for (const piece of born) {
     const used = new Set(pieces.filter((p) => p.region === piece.region).map((p) => p.slot));
     let slot = 0;
     while (used.has(slot)) slot++;
     const place = lie(piece.region, slot);
     const came = left.findIndex((p) => p.faction === piece.faction);
-    const from: At = came < 0 ? hand() : [left[came].x, left[came].y];
+    const nth = fromHand.get(piece.faction) ?? 0;
+    if (came < 0) fromHand.set(piece.faction, nth + 1);
+    const from: At = came < 0 ? hand(piece.faction, nth) : [left[came].x, left[came].y];
     if (came >= 0) left.splice(came, 1);
     pieces.push({ ...piece, id: next++, slot, x: place.x, y: place.y, turn: place.turn, from });
   }

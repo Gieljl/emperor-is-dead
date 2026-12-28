@@ -1,17 +1,14 @@
 import * as React from "react";
-import { FACTIONS, Faction, REGIONS } from "./engine/data";
+import { Faction, REGIONS } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
 import { GROUND, NIGHT, PALE, PIECE, groundMarkup, regionPath } from "./map/draw";
 import { STEP } from "./map/places";
+import { Block, SLANT } from "./pieces";
 import { Scene, laidOut, moved } from "./play/scene";
 import { Pick, samePick } from "./play/picks";
 import { Theme } from "./themes/theme";
 
-/** How large a piece is drawn, how thick the wood is, and how far its top is foreshortened. */
-const SCALE = 1.2;
-const THICK = 9;
-const SLANT = 0.85;
 /** Beside the map, left and right, lie the cards of the power struggles: this much room for them. */
 const BESIDE = 130;
 /** The width of the whole board, map and cards, to its height. */
@@ -29,10 +26,12 @@ interface Props {
   onPick: (pick: Pick) => void;
   /** Whose pieces are moving: who is playing a card, or made the last move. */
   seat: number;
+  /** A step of the card in hand was taken back: its pieces go back where they came from. */
+  back?: boolean;
 }
 
 /** The map with everything on it. A dashed edge can be chosen, a solid one is chosen. */
-export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
+export function Board({ theme, state, choices, chosen, onPick, seat, back }: Props) {
   const [w, h] = ARRAKIS.size;
   // The land is a large drawing that never changes: React leaves it alone.
   const ground = React.useMemo(() => ({ __html: groundMarkup() }), []);
@@ -52,39 +51,27 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
   let shown = scene;
   if (scene.state !== state) {
     /** The middle of something on the screen, on the map: where pieces come from and go to. */
-    const at = (selector: string): [number, number] => {
-      const el = document.querySelector(selector)?.getBoundingClientRect();
+    const at = (el: Element | null | undefined): [number, number] | null => {
+      const box = el?.getBoundingClientRect();
       const ctm = svg.current?.getScreenCTM?.();
-      if (!el?.width || !ctm) return [w / 2, h + 200];
-      const p = new DOMPoint(el.left + el.width / 2, el.top + el.height / 2).matrixTransform(ctm.inverse());
+      if (!box?.width || !ctm) return null;
+      const p = new DOMPoint(box.left + box.width / 2, box.top + box.height / 2).matrixTransform(ctm.inverse());
       return [p.x, p.y];
     };
-    // A card being played lies under the map; a move that was made comes from its player's court.
-    const court = () => at(`[data-court="${seat}"]`);
-    shown = moved(scene, state, () => (document.querySelector("[data-chosen]") ? at("[data-chosen]") : court()), court);
+    const find = (selector: string) => document.querySelector(selector);
+    // A move that was made comes from its player's court, and a follower that is summoned goes there.
+    const court = () => at(find(`[data-court="${seat}"]`)) ?? [w / 2, h + 200];
+    // The card being played lies under the map, with the followers it places on it, each in a place of its own.
+    const card = () => at(find("[data-chosen] .face-picture")) ?? court();
+    const hand = (f: Faction, nth: number) => {
+      const lying = document.querySelectorAll(`[data-tray="${f}"]`);
+      return at(lying[nth] ?? lying[0]) ?? (back ? court() : card());
+    };
+    shown = moved(scene, state, hand, back ? card : court);
     setScene(shown);
   }
-  const wood = (f: Faction) => {
-    const c = theme.factions[f].color;
-    return [mix(c, "#000000", 0.2), mix(c, "#000000", 0.35), mix(c, "#000000", 0.65)];
-  };
-
   return (
     <svg className="board" ref={svg} viewBox={`${-BESIDE} 0 ${w + 2 * BESIDE} ${h}`} role="img" aria-label="The map of Arrakis">
-      <defs>
-        {FACTIONS.map((f) => (
-          <linearGradient key={f} id={`wood-${f}`}>
-            {wood(f).map((c, i) => (
-              <stop key={i} offset={[0, 0.35, 1][i]} stopColor={c} />
-            ))}
-          </linearGradient>
-        ))}
-        <linearGradient id="wood-none">
-          <stop offset="0" stopColor="#5a6672" />
-          <stop offset=".35" stopColor="#3a4651" />
-          <stop offset="1" stopColor="#0d141a" />
-        </linearGradient>
-      </defs>
       <g dangerouslySetInnerHTML={ground} />
       {now && <path d={regionPath(now)} className="edge-now" />}
       {REGIONS.map((r) => {
@@ -174,39 +161,6 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
         );
       })}
     </svg>
-  );
-}
-
-/** A colour a part of the way to another: "#rrggbb" both. */
-function mix(a: string, b: string, part: number) {
-  const of = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-  const [x, y] = [of(a), of(b)];
-  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * part).toString(16).padStart(2, "0")).join("");
-}
-
-/** The steps down the side of a piece: its shape drawn again a little lower, down to the table. */
-const DOWN = [THICK, THICK * 0.8, THICK * 0.6, THICK * 0.4, THICK * 0.2];
-
-/**
- * A follower: a block of wood in the shape and colour of its faction, seen a little
- * from above, so that its side shows and its top is foreshortened. A plain shape
- * below it is its shadow.
- */
-function Block({ theme, faction }: { theme: Theme; faction: Faction }) {
-  const size = `scale(${SCALE} ${SCALE * SLANT})`;
-  const top = `translate(0 ${-THICK / 2}) ${size}`;
-  const color = theme.factions[faction].color;
-  return (
-    <>
-      <path d={PIECE[faction]} transform={`translate(4 ${THICK / 2 + 4}) ${size}`} fill="#0b1014" fillOpacity=".45" />
-      {/* A dark line round the whole piece sets it off from ground of its own colour. */}
-      <path d={PIECE[faction]} transform={`translate(0 ${THICK / 2}) ${size}`} fill={NIGHT} stroke={NIGHT} strokeWidth="2.6" strokeLinejoin="round" />
-      <path d={PIECE[faction]} transform={top} fill={NIGHT} stroke={NIGHT} strokeWidth="2.6" strokeLinejoin="round" />
-      {DOWN.map((d) => (
-        <path key={d} d={PIECE[faction]} transform={`translate(0 ${d - THICK / 2}) ${size}`} fill={`url(#wood-${faction})`} />
-      ))}
-      <path d={PIECE[faction]} transform={top} fill={mix(color, "#ffffff", 0.12)} stroke={mix(color, "#ffffff", 0.5)} strokeWidth="1.4" strokeLinejoin="round" />
-    </>
   );
 }
 
