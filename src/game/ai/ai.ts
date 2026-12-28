@@ -11,7 +11,10 @@ export type Level = (typeof LEVELS)[number];
 interface Taste {
   /** How much chance there is in what it picks: 0 always takes the best. */
   noise: number;
-  /** What a card still in hand is worth: the higher, the more patiently it passes. */
+  /**
+   * What a card in hand is worth above the follower it will summon: the freedom to answer
+   * later. The higher, the more patiently it passes and keeps cards for later struggles.
+   */
   card: number;
   /** Whether it thinks about the invasion at all. */
   invasion: boolean;
@@ -20,9 +23,9 @@ interface Taste {
 }
 
 const TASTE: Record<Level, Taste> = {
-  easy: { noise: 0.9, card: 0.02, invasion: false, settle: 0 },
-  normal: { noise: 0.3, card: 0.1, invasion: true, settle: 0.7 },
-  hard: { noise: 0, card: 0.16, invasion: true, settle: 1 },
+  easy: { noise: 0.9, card: 0.5, invasion: false, settle: 0 },
+  normal: { noise: 0.3, card: 0.9, invasion: true, settle: 0.7 },
+  hard: { noise: 0, card: 0.5, invasion: true, settle: 1 },
 };
 
 const clip = (x: number, to = 3) => Math.max(-to, Math.min(to, x));
@@ -95,7 +98,13 @@ export function valueOf(s: GameState, seat: Seat, taste: Taste = TASTE.hard): nu
 
   const guess = (1 - invasion) * crown + invasion * clip(sets(mine) - theirs);
   const value = taste.settle ? (1 - taste.settle) * guess + taste.settle * settled(s, mine, others) : guess;
-  return value + taste.card * s.players[seat].hand.length;
+  // Every card is a follower still to come, for whoever holds it, so playing one early gains
+  // nothing by itself. A card kept for a later struggle is worth more than that: the last
+  // word there. But only one card for each struggle still to come: more than that is better
+  // played now.
+  const later = s.order.length - 1 - s.struggle;
+  const held = (seats: Seat[]) => seats.reduce((n, i) => n + Math.min(s.players[i].hand.length, later) * (1 + taste.card) + Math.max(0, s.players[i].hand.length - later) * 0.9, 0);
+  return value + held(mine) - held(others) / (teams.length - 1);
 }
 
 /** Every move the seat to play can make, with how the board looks to it afterwards, the best first. */
@@ -135,6 +144,8 @@ export function chooseMove(s: GameState, level: Level, random: () => number = Ma
   // player would do, and how the board looks after that.
   let best = moves[0].move;
   let bestValue = -Infinity;
+  let play: Move | null = null;
+  let playValue = -Infinity;
   const tried = moves.slice(0, WIDTH);
   if (!tried.some((m) => m.move.t === "pass")) tried.push(moves.find((m) => m.move.t === "pass")!);
   for (const { move } of tried) {
@@ -142,6 +153,15 @@ export function chooseMove(s: GameState, level: Level, random: () => number = Ma
     if (!after.result && after.turn !== seat) after = applyMove(after, movesOf(after, taste, () => 0)[0].move);
     const value = valueOf(after, seat, taste);
     if (value > bestValue) (bestValue = value), (best = move);
+    if (move.t === "play" && value > playValue) (playValue = value), (play = move);
+  }
+  // Looking one answer ahead, whoever is behind sees every card answered and would wait
+  // until the game is lost. So it does not let a struggle go by that leaves it behind:
+  // when its pass would decide a region and it is not winning as things stand, it plays.
+  if (best.t === "pass" && play && s.passes === s.players.length - 1) {
+    const mine = teamsOf(s).find((t) => t.includes(seat))!;
+    const others = s.players.map((_, i) => i).filter((i) => !mine.includes(i));
+    if (settled(applyMove(s, best), mine, others) <= 0) best = play;
   }
   return best;
 }
