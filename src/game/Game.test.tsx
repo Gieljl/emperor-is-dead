@@ -86,6 +86,59 @@ describe("the game on screen", () => {
     // The first of them also draws the land, which a slow machine takes seconds over.
   }, 30_000);
 
+  it("darkens what cannot be chosen, brings a region near at a tap, and puts the map back at a tap beside it", () => {
+    const close = open();
+    people(2);
+    click($("[data-start]"));
+    expect(all(".edge-rest")).toHaveLength(0);
+    click($("[data-card=scottishSupport]"));
+    // One region can be chosen: it has come up, and the other seven are dark.
+    expect(all(".edge-choice")).toHaveLength(1);
+    expect(all(".edge-shade")).toHaveLength(1);
+    expect(all(".edge-rest")).toHaveLength(7);
+    click($("[data-back]"));
+    click($("[data-card=manoeuvre]"));
+    // A follower is tapped itself, or its region first.
+    expect(all(".piece-choice").length).toBeGreaterThan(0);
+    const region = $(".edge-near")!.dataset.near!;
+    click($(".edge-near"));
+    expect($(".board")!.dataset.near).toBe(region);
+    expect(all(".edge-near")).toHaveLength(0);
+    click($("[data-away]"));
+    expect($(".board")!.dataset.near).toBeUndefined();
+    // A follower chosen in a region that is near puts the map back too.
+    click($(".edge-near"));
+    click($(`[data-piece^="${region}:"].piece-choice`));
+    expect($(".board")!.dataset.near).toBeUndefined();
+    expect(all(".ring-chosen")).toHaveLength(1);
+    close();
+  });
+
+  it("chooses and moves the very follower that was tapped, of followers that are alike", () => {
+    const close = open();
+    people(2);
+    click($("[data-start]"));
+    click($("[data-card=manoeuvre]"));
+    // Of followers that are alike in a region, the last is tapped.
+    const kinds = [...new Set(all(".piece-choice").map((p) => p.dataset.piece!))];
+    const kind = kinds.find((k) => all(`[data-piece="${k}"]`).length > 1)!;
+    const alike = all(`[data-piece="${kind}"]`);
+    const ids = alike.map((p) => p.dataset.id!);
+    const id = ids.at(-1)!;
+    click(alike.at(-1));
+    expect(all(".ring-chosen")).toHaveLength(1);
+    expect($(`[data-id="${id}"] .ring-chosen`)).not.toBeNull();
+    // Back, and the first of them: now that one, and it is the one that goes when the swap is made.
+    click($("[data-back]"));
+    click($(`[data-id="${ids[0]}"]`));
+    expect($(`[data-id="${id}"] .ring-chosen`)).toBeNull();
+    expect($(`[data-id="${ids[0]}"] .ring-chosen`)).not.toBeNull();
+    click(all(".piece-choice").find((p) => p.dataset.piece!.split(":")[1] !== kind.split(":")[1]));
+    expect($(`[data-id="${ids[0]}"]`)).toBeNull();
+    expect(ids.slice(1).every((x) => $(`[data-id="${x}"]`)!.dataset.piece === kind)).toBe(true);
+    close();
+  });
+
   it("plays a card step by step, steps back, and takes the move back", () => {
     const close = open();
     people(2);

@@ -50,7 +50,8 @@ button, input { font: inherit; color: inherit; }
 .round-number { font-size: 54px; pointer-events: none; }
 .round-name { font-size: 22px; fill: var(--pale); pointer-events: none; }
 .round-now { fill: none; stroke: var(--pale); stroke-width: 6px; }
-.round-open { fill: none; stroke: var(--pale); stroke-width: 6px; stroke-dasharray: 16 12; }
+.round-case { fill: none; stroke: var(--night); stroke-width: 14px; }
+.round-open { fill: none; stroke: var(--sand); stroke-width: 9px; stroke-dasharray: 20 11.4; animation: march-round var(--march) linear infinite; }
 .round-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--pale); stroke-width: 6px; }
 .round-choice { cursor: pointer; }
 
@@ -59,14 +60,30 @@ button, input { font: inherit; color: inherit; }
 .zoom-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 /* In a corner the cards beside the map leave free. */
 .zoom-tools { position: absolute; left: var(--gap-2); bottom: var(--gap-2); display: flex; gap: var(--gap-1); z-index: var(--layer-tools); }
-.board { display: block; overflow: visible; width: 100%; height: 100%; font-family: var(--font); font-weight: 600; text-anchor: middle; }
+/* The land lies in a layer of its own, so that pieces that sway over it and lines that go round do not have it drawn again. */
+.board-box { position: relative; width: 100%; height: 100%; }
+.board-ground { position: absolute; inset: 0; display: block; overflow: visible; width: 100%; height: 100%; transform: translateZ(0); }
+.board { position: absolute; inset: 0; display: block; overflow: visible; width: 100%; height: 100%; font-family: var(--font); font-weight: 600; text-anchor: middle; }
 .region-name { font-size: 36px; pointer-events: none; }
 /* A place on the landing rock that is still free: the place of a counter, printed on the stone. */
 .landing-free { fill: rgba(23, 33, 43, 0.35); stroke: var(--pale); stroke-width: 2.5px; }
 .edge-now { fill: none; stroke: var(--pale); stroke-width: 7px; stroke-linejoin: round; pointer-events: none; }
-.edge-choice { fill: rgba(247, 232, 196, 0.16); stroke: var(--pale); stroke-width: 9px; stroke-dasharray: 22 16; stroke-linejoin: round; cursor: pointer; }
-.edge-choice:hover { fill: rgba(247, 232, 196, 0.32); }
-.edge-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--pale); stroke-width: 9px; stroke-linejoin: round; pointer-events: none; }
+/* A region that can be chosen has come up off the board: its shadow falls beside it, and the rest of the map is dark. Inside its edge a dashed line in the colour of the spice goes slowly round; the line of a chosen region is solid. Only half of each line is seen: the region cuts off the rest. */
+.edge-shade { fill: var(--shade); pointer-events: none; animation: rise var(--slide) ease-out backwards; }
+.edge-choice { fill: rgba(247, 232, 196, 0.1); stroke: var(--night); stroke-width: 28px; stroke-linejoin: round; cursor: pointer; }
+.edge-choice:hover { fill: rgba(247, 232, 196, 0.28); }
+.edge-dash { fill: none; stroke: var(--sand); stroke-width: 16px; stroke-dasharray: 30 22; stroke-linejoin: round; pointer-events: none; animation: march var(--march) linear infinite; }
+.edge-chosen { fill: rgba(247, 232, 196, 0.24); stroke: var(--night); stroke-width: 28px; stroke-linejoin: round; pointer-events: none; }
+.edge-chosen-band { fill: none; stroke: var(--sand); stroke-width: 16px; stroke-linejoin: round; pointer-events: none; }
+.edge-rest { fill: var(--night); fill-opacity: 0.62; pointer-events: none; }
+@keyframes rise { from { transform: translate(0, 0); } }
+@keyframes march { to { stroke-dashoffset: -52; } }
+@keyframes march-round { to { stroke-dashoffset: -31.4; } }
+/* A region with followers to choose from comes near at a tap; a tap beside it puts the map back. */
+.edge-near { fill: transparent; cursor: zoom-in; }
+.edge-held { fill: transparent; }
+.away { fill: transparent; cursor: zoom-out; }
+.zoom-glide { transition: transform var(--slow) ease; }
 /* A piece slides to its place, flies in from the hand and out to a court. */
 .piece { transition: transform var(--flight) ease; }
 .piece-arrive { animation: arrive var(--flight) cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
@@ -95,14 +112,21 @@ button, input { font: inherit; color: inherit; }
 @keyframes round-over { 50% { transform: translateX(40px) scale(1.12); } }
 @keyframes round-under { 50% { transform: translateX(-40px) scale(1.12); } }
 @media (prefers-reduced-motion: reduce) {
-  .piece, .round, .court { transition: none; }
+  .piece, .round, .court, .zoom-glide, .piece-body { transition: none; }
+  .edge-dash, .round-open, .edge-shade, .piece-up { animation: none; }
   .piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-new { animation-duration: 1ms; animation-delay: 0s; }
 }
 /* A follower or disc that cannot be chosen lets a tap through to its region. */
 .piece:not(.piece-choice), .disc { pointer-events: none; }
 .piece-choice { cursor: pointer; }
-.ring-choice { fill: rgba(247, 232, 196, 0.35); stroke: var(--pale); stroke-width: 4px; stroke-dasharray: 9 7; }
-.ring-chosen { fill: rgba(247, 232, 196, 0.5); stroke: var(--pale); stroke-width: 4px; }
+/* A follower that can be chosen hangs over the board and sways a little, each at its own moment, and the others are dark. The chosen one is higher and still, over a solid ring. */
+.piece-body { transition: transform var(--slide) ease; }
+.piece-up { transform: translateY(-17px); animation: sway var(--sway) ease-in-out infinite alternate; }
+.piece-taken { transform: translateY(-24px); }
+@keyframes sway { from { transform: translateY(-15px) rotate(-5deg); } to { transform: translateY(-20px) rotate(5deg); } }
+.piece-shade { fill: var(--shade); }
+.piece-rest { filter: brightness(0.5); }
+.ring-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--sand); stroke-width: 5px; }
 .board [role="button"]:focus-visible { outline: 4px solid var(--pale); }
 
 /* The courts. */

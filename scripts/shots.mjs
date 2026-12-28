@@ -5,6 +5,7 @@
 //   yarn shots --screen phone,landscape          only these screens
 //   yarn shots --tap '[data-card]' --tap '.edge-choice'   with something tapped first
 //   yarn shots --level hard --seed 3             another game
+//   yarn shots --name swap                       a name behind the pictures' own, to keep several
 //   yarn shots --screen computer --view mini     the computer, showing the game at the size of a phone
 //
 // The pictures go to shots/ (not in git). CHROME=<path> uses a Chrome that is already there.
@@ -44,13 +45,17 @@ try {
       await (SCREENS[all("view")[0]] ? page.frameLocator(".views-phone") : page).locator(".table, .setup").first().waitFor();
       for (const tap of taps) {
         // A region is tapped on its name: the middle of its outline may lie outside it.
-        const region = await page.locator(tap).first().getAttribute("data-region");
+        // A card further along the hand comes into view first, and what a tap moves comes to rest.
+        // A piece that sways never comes to rest, and needs no scrolling.
+        await page.locator(tap).first().scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});
+        await page.waitForTimeout(700);
+        const region = (await page.locator(tap).first().getAttribute("data-region")) ?? (await page.locator(tap).first().getAttribute("data-near"));
         const box = await (region ? page.locator(`[data-name="${region}"]`) : page.locator(tap).first()).boundingBox();
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       }
       // Until what moves has come to rest.
       await page.waitForTimeout(900);
-      const file = `shots/${at}-${name}.png`;
+      const file = `shots/${at}-${name}${all("name")[0] ? `-${all("name")[0]}` : ""}.png`;
       await page.screenshot({ path: file });
       console.log(file);
       await page.close();

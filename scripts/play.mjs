@@ -246,7 +246,9 @@ async function cards(browser, screen) {
   await page.locator("[data-back]").click();
   if ((await page.locator("[data-tray]").count()) !== lying) throw new Error(`${screen.name}: Back did not put the follower on the card again`);
   for (let i = 0; i < lying; i++) await tap();
-  await page.locator(".piece-choice").first().click();
+  // A follower that can be chosen sways: it is tapped where it is now.
+  const sways = await page.locator(".piece-choice").first().boundingBox();
+  await page.mouse.click(sways.x + sways.width / 2, sways.y + sways.height / 2);
   await page.waitForTimeout(shots ? 800 : 0);
   await shot("confirm");
   await page.locator("[data-confirm]").click();
