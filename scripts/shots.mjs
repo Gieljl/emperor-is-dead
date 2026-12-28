@@ -5,6 +5,7 @@
 //   yarn shots --screen phone,landscape          only these screens
 //   yarn shots --tap '[data-card]' --tap '.edge-choice'   with something tapped first
 //   yarn shots --level hard --seed 3             another game
+//   yarn shots --name swap                       a name behind the pictures' own, to keep several
 //   yarn shots --screen computer --view mini     the computer, showing the game at the size of a phone
 //
 // The pictures go to shots/ (not in git). CHROME=<path> uses a Chrome that is already there.
@@ -21,7 +22,7 @@ const SCREENS = JSON.parse(readFileSync("trial/screens.json", "utf8"));
 const screens = list("screen", Object.keys(SCREENS).join(","));
 const moments = list("at", "middle");
 const taps = all("tap");
-const more = ["level", "seed", "view"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
+const more = ["level", "seed", "view", "marks"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
 
 const PORT = 4183;
 const server = spawn("node_modules/.bin/vite", ["--config", "trial/vite.config.ts", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
@@ -44,13 +45,16 @@ try {
       await (SCREENS[all("view")[0]] ? page.frameLocator(".views-phone") : page).locator(".table, .setup").first().waitFor();
       for (const tap of taps) {
         // A region is tapped on its name: the middle of its outline may lie outside it.
+        // A card further along the hand comes into view first, and what a tap moves comes to rest.
+        await page.locator(tap).first().scrollIntoViewIfNeeded();
+        await page.waitForTimeout(700);
         const region = await page.locator(tap).first().getAttribute("data-region");
         const box = await (region ? page.locator(`[data-name="${region}"]`) : page.locator(tap).first()).boundingBox();
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       }
       // Until what moves has come to rest.
       await page.waitForTimeout(900);
-      const file = `shots/${at}-${name}.png`;
+      const file = `shots/${at}-${name}${all("name")[0] ? `-${all("name")[0]}` : ""}.png`;
       await page.screenshot({ path: file });
       console.log(file);
       await page.close();

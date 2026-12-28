@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FACTIONS, Faction, REGIONS } from "./engine/data";
+import { FACTIONS, Faction, REGIONS, RegionId } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
 import { GROUND, LANDING, NIGHT, PALE, PIECE, groundMarkup, regionPath } from "./map/draw";
@@ -7,6 +7,7 @@ import { STEP } from "./map/places";
 import { Scene, between, laidOut, moved } from "./play/scene";
 import { Pick, samePick } from "./play/picks";
 import { Theme } from "./themes/theme";
+import { ZoomTo } from "./ZoomPan";
 
 /** How large a piece is drawn, how thick the wood is, and how far its top is foreshortened. */
 const SCALE = 1.2;
@@ -18,6 +19,8 @@ const BESIDE = 130;
 export const BOARD_ASPECT = (ARRAKIS.size[0] + 2 * BESIDE) / ARRAKIS.size[1];
 /** How long a card is shown on the map before its follower goes to the court. Tests set it to 0. */
 export const tempo = { card: 1200 };
+/** A follower is tapped where it is at least this large on the screen; smaller, its region comes nearer first. */
+const FINGER = 36;
 /** A decided region's disc lies this far under its name. */
 const UNDER = 76;
 
@@ -46,6 +49,21 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
     onClick: () => onPick(p),
     onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(p)),
   });
+
+  // A proposal for the marks of what can be chosen, set by the trial version: see trial/main.tsx.
+  const marks = typeof document === "undefined" ? undefined : document.documentElement.dataset.marks;
+  const zoom = React.useContext(ZoomTo);
+  /** The region that was brought nearer to choose a follower in. */
+  const [near, setNear] = React.useState<RegionId | null>(null);
+  const pieceAsked = choices.some((c) => c.k === "piece");
+  const holds = (r: RegionId) => choices.some((c) => c.k === "piece" && c.region === r);
+  // After a tap, and when nothing is asked, the whole map is back.
+  const asking = `${choices.length}:${chosen.length}:${pieceAsked}`;
+  React.useEffect(() => {
+    if (near === null) return;
+    zoom?.back();
+    setNear(null);
+  }, [asking]);
 
   // The pieces as they lie, and which of them are on their way: see scene.ts.
   const svg = React.useRef<SVGSVGElement>(null);
@@ -97,6 +115,16 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
     return [mix(c, "#000000", 0.2), mix(c, "#000000", 0.35), mix(c, "#000000", 0.65)];
   };
 
+  /** Followers too small for a finger: their region is tapped first, and comes nearer. */
+  const regionFirst = marks === "dichtbij" && pieceAsked && near === null && !!zoom && zoom.size(STEP / (w + 2 * BESIDE)) < FINGER;
+  const bring = (r: RegionId) => {
+    const lie = shown.pieces.filter((p) => p.region === r && can({ k: "piece", region: r, faction: p.faction }));
+    const mid = (of: (p: (typeof lie)[number]) => number) => (Math.min(...lie.map(of)) + Math.max(...lie.map(of))) / 2;
+    setNear(r);
+    zoom?.to((mid((p) => p.x) + BESIDE) / (w + 2 * BESIDE), mid((p) => p.y) / h, STEP / (w + 2 * BESIDE));
+  };
+  const asked = choices.length > 0;
+
   return (
     <svg className="board" ref={svg} viewBox={`${-BESIDE} 0 ${w + 2 * BESIDE} ${h}`} role="img" aria-label="The map of Arrakis">
       <defs>
@@ -118,10 +146,23 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
       {REGIONS.map((r) => {
         const pick: Pick = { k: "region", region: r };
         const [x, y] = ARRAKIS.spots[r].name;
+        const open = can(pick) || (regionFirst && holds(r));
         return (
           <g key={r}>
-            {is(pick) && <path d={regionPath(r)} className="edge-chosen" />}
-            {can(pick) && <path d={regionPath(r)} className="edge-choice" data-region={r} aria-label={theme.regions[r]} {...press(pick)} />}
+            {asked && !open && !is(pick) && !(pieceAsked && !regionFirst && (near === null ? holds(r) : near === r)) && <path d={regionPath(r)} className="edge-rest" />}
+            {/* The band lies inside the region's own edge, so two regions side by side each keep theirs. */}
+            {is(pick) && (
+              <g clipPath={`url(#in-${r})`}>
+                <path d={regionPath(r)} className="edge-chosen" />
+                <path d={regionPath(r)} className="edge-chosen-band" />
+              </g>
+            )}
+            {open && (
+              <g clipPath={`url(#in-${r})`}>
+                <path d={regionPath(r)} className="edge-choice" data-region={r} aria-label={theme.regions[r]} {...(can(pick) ? press(pick) : { ...press(pick), onClick: () => bring(r), onKeyDown: undefined })} />
+                <path d={regionPath(r)} className="edge-dash" />
+              </g>
+            )}
             <text x={x} y={y + 12} className="region-name" data-name={r} fill={GROUND[r].ink}>
               {theme.regions[r]}
             </text>
@@ -151,16 +192,21 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
       ))}
       {shown.pieces.map((p) => {
         const pick: Pick = { k: "piece", region: p.region, faction: p.faction };
-        const open = can(pick);
+        const open = can(pick) && !regionFirst && (near === null || near === p.region);
+        // Of followers that are alike in a region, one is the chosen one: the first.
+        const taken = is(pick) && shown.pieces.find((q) => q.region === p.region && q.faction === p.faction) === p;
         const name = `${theme.factions[p.faction].name} in ${theme.regions[p.region]}`;
         return (
-          <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={open ? "piece piece-choice" : "piece"} data-piece={`${p.region}:${p.faction}`} aria-label={open ? name : undefined} {...(open ? press(pick) : {})}>
+          <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={open ? "piece piece-choice" : pieceAsked && !regionFirst && !taken ? "piece piece-rest" : "piece"} data-piece={`${p.region}:${p.faction}`} aria-label={open ? name : undefined} {...(open ? press(pick) : {})}>
             <g className={!p.from ? undefined : p.slid ? "piece-slide" : "piece-arrive"} style={p.from ? ({ "--dx": p.from[0] - p.x, "--dy": p.from[1] - p.y } as React.CSSProperties) : undefined}>
               {/* Room for a finger round the piece. */}
               <circle r={STEP / 2} fill="transparent" />
-              {(open || is(pick)) && <circle r={STEP / 2 - 1} cy="3" className={is(pick) ? "ring-chosen" : "ring-choice"} />}
-              <g transform={`rotate(${p.turn})`}>
-                <Block theme={theme} faction={p.faction} />
+              {taken && <circle r={STEP / 2 + 5} cy="3" className="ring-chosen-out" />}
+              {(open || taken) && <circle r={STEP / 2 + 1} cy="3" className={taken ? "ring-chosen" : "ring-choice"} />}
+              <g className={taken ? "piece-body piece-up" : "piece-body"}>
+                <g transform={`rotate(${p.turn})`}>
+                  <Block theme={theme} faction={p.faction} />
+                </g>
               </g>
               <title>{name}</title>
             </g>
@@ -187,6 +233,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
             <circle r="50" cx="3" cy="5" fill="#0b1014" fillOpacity=".45" />
             <circle r="50" fill={GROUND[r].light} stroke={PALE} strokeWidth="5" opacity={result ? 0.45 : 1} />
             {r === now && <circle r="60" className="round-now" />}
+            {open && <circle r="60" className="round-case" />}
             {open && <circle r="60" className="round-open" />}
             {is(pick) && <circle r="60" className="round-chosen" />}
             {result ? (

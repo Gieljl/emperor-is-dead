@@ -5,6 +5,7 @@
 //   ?at=middle            the moment, see moments.ts
 //   &level=hard           the computer's level (easy, normal, hard)
 //   &seed=7               another game
+//   &marks=donker         a proposal for the marks of what can be chosen (donker, loopt, dichtbij)
 //   &view=mini            on a computer: at the size of a phone, see Views.tsx
 //
 // VITE_TRIAL holds the same for a build that has no address to read them from:
@@ -33,6 +34,8 @@ const seed = Number(param("seed")) || 7;
 const at = param("at") ?? "middle";
 const moment = MOMENTS[at] ?? MOMENTS.middle;
 document.documentElement.dataset.trial = at;
+// A proposal for the marks of what can be chosen: donker, loopt or dichtbij.
+if (param("marks")) document.documentElement.dataset.marks = param("marks")!;
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {asked.has("alone") ? (

@@ -2,6 +2,15 @@ import * as React from "react";
 import { Sign } from "./pieces";
 
 const MAX = 5;
+/** What is brought nearer is at least this large on the screen: a finger's width. */
+const FINGER = 44;
+
+/**
+ * For what lies in the box: bring a place nearer, and put the view back as it was.
+ * `to` takes the place and the size of a thing there, as parts of the content's width and height;
+ * `size` tells how large such a thing is on the screen now.
+ */
+export const ZoomTo = React.createContext<{ to: (x: number, y: number, size: number) => void; back: () => void; size: (part: number) => number } | null>(null);
 
 /**
  * A box whose content can be dragged and zoomed: a finger or the mouse drags,
@@ -82,6 +91,38 @@ export function ZoomPan({ aspect, children }: { aspect: number; children: React.
     const r = box.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  /** The view before a place was brought nearer. */
+  const away = React.useRef<{ k: number; x: number; y: number } | null>(null);
+  const glide = () => {
+    const el = layer.current;
+    if (!el) return;
+    el.classList.add("zoom-glide");
+    clearTimeout(gliding.current);
+    gliding.current = window.setTimeout(() => el.classList.remove("zoom-glide"), 600);
+  };
+  const gliding = React.useRef(0);
+  const zoomTo = React.useMemo(
+    () => ({
+      to: (x: number, y: number, part: number) => {
+        const { w, h, cw, ch } = size.current;
+        away.current ??= { ...view.current };
+        const k = Math.min(MAX, Math.max(view.current.k, FINGER / (part * cw)));
+        view.current = { k, x: w / 2 - x * cw * k, y: h / 2 - y * ch * k };
+        glide();
+        apply();
+      },
+      size: (part: number) => part * size.current.cw * view.current.k,
+      back: () => {
+        if (!away.current) return;
+        view.current = away.current;
+        away.current = null;
+        glide();
+        apply();
+      },
+    }),
+    [apply],
+  );
+
   const onDown = (e: React.PointerEvent) => {
     if ((e.target as Element).closest(".zoom-tools")) return;
     if (!pointers.current.size) {
@@ -133,7 +174,7 @@ export function ZoomPan({ aspect, children }: { aspect: number; children: React.
       }}
     >
       <div className="zoom-layer" ref={layer}>
-        {children}
+        <ZoomTo.Provider value={zoomTo}>{children}</ZoomTo.Provider>
       </div>
       <div className="zoom-tools">
         <button className="btn btn-icon" onClick={() => step(1.5)} aria-label="Zoom in">
