@@ -5,6 +5,7 @@
 import * as React from "react";
 import { installPrompt, isAndroid, isIos } from "./device";
 import { FACTIONS } from "./engine/data";
+import { still } from "./settings";
 import { Theme } from "./themes/theme";
 
 type Phone = "ios" | "android";
@@ -312,7 +313,7 @@ function Picture({ theme, phone, step, index }: { theme: Theme; phone: Phone; st
   );
 }
 
-const lessMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const lessMotion = still;
 
 export function AddToHome({ theme }: { theme: Theme }) {
   const [phone, setPhone] = React.useState<Phone>(() => (isAndroid() ? "android" : "ios"));
