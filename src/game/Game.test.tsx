@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { tempo } from "./Board";
 import { Game, pace } from "./Game";
 import { STORAGE_KEY, Saved, replay } from "./saved";
 import { DUNE } from "./themes/dune";
@@ -11,6 +12,13 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+// The map shows a move in steps that take time; these tests are about the taps, and do not wait for them.
+const SETTLE = pace.settle;
+beforeEach(() => {
+  pace.settle = 0;
+  tempo.card = 0;
+});
 
 let box: HTMLElement;
 const $ = (q: string) => box.querySelector<HTMLElement>(q);
@@ -149,6 +157,27 @@ describe("the game on screen", () => {
     const again = open();
     expect($(".table")!.hasAttribute("data-log-open")).toBe(false);
     again();
+  });
+
+  it("dims the court of who passed, and tells of a power struggle after the map has shown it", () => {
+    vi.useFakeTimers();
+    pace.settle = SETTLE;
+    const close = open();
+    people(2);
+    click($("[data-start]"));
+    expect(all("[data-passed]")).toHaveLength(0);
+    click($("[data-pass]"));
+    expect(all("[data-passed]").map((c) => c.dataset.court)).toEqual(["0"]);
+    click($("[data-pass]"));
+    click($("[data-pass-yes]"));
+    // The disc lies on the map at once; the popup waits for the followers to leave.
+    expect(all("[data-disc]")).toHaveLength(1);
+    expect(all("[data-passed]")).toHaveLength(0);
+    expect($("[data-struggle-ok]")).toBeNull();
+    act(() => vi.advanceTimersByTime(SETTLE));
+    expect($("[data-struggle-ok]")).not.toBeNull();
+    close();
+    vi.useRealTimers();
   });
 
   it("plays against the computer, which answers by itself, and takes both moves back", () => {

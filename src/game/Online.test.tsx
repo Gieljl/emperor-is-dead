@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { Match, MatchError, createMatch, invitePreview, joinMatch, play, resign, seatOf, setStanding, stateOf, statusOf, summaryOf, timeouts, viewOf } from "../../server/src/match";
-import { Game } from "./Game";
+import { Game, pace } from "./Game";
 import { LIST_KEY, OnlineEntry, inviteInAddress, retryAfter, timeLeft } from "./online";
 import { DUNE } from "./themes/dune";
 
@@ -153,6 +153,7 @@ describe("online on screen", () => {
     sockets = [];
     hostSeat = 0;
     down = false;
+    pace.settle = 0;
     history.replaceState(null, "", "/");
     vi.stubEnv("VITE_ONLINE_SERVER", SERVER);
     vi.stubGlobal("fetch", fakeFetch);

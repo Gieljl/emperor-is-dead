@@ -9,3 +9,26 @@
 - A game on a device (`emperor:v1`, see `saved.ts`) must still open after an update: it is replayed from its moves, so a change to the rules or to a `Move` needs a way to read the old ones.
 - An online game is kept on the server the same way, as its start and its moves (`server/src/match.ts`), and a device remembers its games in `emperor:online`: both must still open after an update. What the server stores more goes through `upgradeMatch`.
 - The rules of online play (invites, clocks, passing on) are plain functions in `server/src/match.ts` with a test each; `worker.ts` only stores and sends. A change there is played by two browsers: `yarn test:online`.
+
+## How the game looks
+
+Lessons from Mordaunted, the owner's other game, where each of these went wrong once. Do not go back on them without asking.
+
+- **Nothing that looks machine-made.** No emoji or characters a phone may draw as one, no glow, glass or gradient for decoration, no row of cards with an icon, a heading and a sentence, no chips or badges for explanations, no filler text. Every part belongs to one board game on a table.
+- **The map gets the room.** Nothing new takes height from it on a phone. While a card is played, the hand makes way for it.
+- **Pieces are things.** A follower is a wooden piece that lies in its region, not a number. What moves is seen moving: from the card to the map, from region to region, to a court.
+- **One main button per screen** (`.btn-main`). Red is only for what cannot be undone (`.btn-danger`), and for the faction that has it.
+- **A popup stops the game** (`Modal.tsx`): the title on the left, the cross on the right, no Close button beside it. The end of a game is no popup: it takes the place of the hand, so the map stays in view.
+- **An explanation is one plain sentence** on a line of its own, and none where the name says enough. The rulebook has the rest.
+- **On the map a dashed edge can be chosen, a solid one is chosen.**
+- **A shape as well as a colour** tells the factions apart.
+- Letters have a contrast of at least 4.5 to 1 on what they stand on.
+- A new colour or size gets a name in `src/style/tokens.css` first.
+
+## Trying out a change
+
+- `yarn trial` serves the trial version: the real game, opened at any moment of a game (`trial/moments.ts`).
+- On a computer the trial version has a choice of screen above it: this screen, an iPhone 13 mini or the latest ordinary iPhone (`trial/Views.tsx`). The sizes are in `trial/screens.json`, for the screenshots too: a new phone goes there.
+- `yarn shots` takes screenshots of it on phones and a computer. The owner likes to see every change on screen that way, and to try it before it is merged.
+- The skill `trial-version` tells how to give the owner something to try on a phone.
+- Do not write a new test page or screenshot script: extend these.

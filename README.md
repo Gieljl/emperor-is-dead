@@ -8,7 +8,7 @@ This is a fan's project. It is not an official edition, and it is not affiliated
 
 The game is played by 2 to 4 players on one device: people passing it round, the computer, or both. Two can also play online, each on their own device (see Online).
 
-The computer (`src/game/ai/ai.ts`) has three levels. It takes every move the rules allow and plays the one that leaves the board it likes best; the hard level goes by how the game would end if nobody played another card, and also looks at the next player's answer. In 40 games for two, hard beat normal 40 times and normal beat easy 32 times.
+The computer (`src/game/ai/ai.ts`) has three levels. It takes every move the rules allow and plays the one that leaves the board it likes best; the hard level goes by how the game would end if nobody played another card, and also looks at the next player's answer. A card in hand counts as the follower it will summon and a little more, for one card per struggle still to come, so the computer keeps cards for later struggles. In 30 games for two, hard beat normal 26 times and normal beat easy 27 times. After the first struggle hard still held about 7 of its 8 cards, normal 4 and easy 2.
 
 ```sh
 yarn install
@@ -16,6 +16,8 @@ yarn dev            # the game at http://localhost:5173/emperor-is-dead/
 yarn build          # the site, in dist/
 yarn test:browser   # after a build: whole games played in Chrome, on a phone and a computer
 yarn test:online    # two browsers play a whole online game against the server on this machine
+yarn trial          # the trial version: the game opened at a moment, /emperor-is-dead/trial/?at=middle
+yarn shots          # screenshots of the trial version on phones and a computer
 ```
 
 Every follower is a wooden piece with a place of its own in its region (`map/places.ts`, `play/scene.ts`): it stays where it lies, comes from the card that is played and goes to the court of whoever summons it.

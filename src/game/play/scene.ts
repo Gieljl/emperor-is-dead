@@ -4,7 +4,7 @@
 // this works out which pieces arrive, from where, and which leave.
 
 import { FACTIONS, Faction, REGIONS, RegionId } from "../engine/data";
-import { GameState } from "../engine/engine";
+import { GameState, afterEffect } from "../engine/engine";
 import { Place, placesFor, placesOf } from "../map/places";
 
 type At = [number, number];
@@ -20,6 +20,8 @@ export interface Laid {
   turn: number;
   /** Where it comes from, when it has just been put down. */
   from?: At;
+  /** It came over the map from another region, and not from a hand. */
+  slid?: boolean;
 }
 
 export interface Gone {
@@ -27,8 +29,9 @@ export interface Gone {
   faction: Faction;
   x: number;
   y: number;
-  /** Where it goes: to a court. Without, it is just taken away. */
+  /** Where it goes: to a court, or to the supply after a power struggle. Without, it is just taken away. */
   to?: At;
+  kind?: "court" | "supply";
 }
 
 export interface Scene {
@@ -36,6 +39,8 @@ export interface Scene {
   pieces: Laid[];
   /** The pieces that have just left the map. */
   gone: Gone[];
+  /** The regions whose power struggle was decided in this step: their disc has just been laid. */
+  cleared: RegionId[];
   /** The number the next new piece gets. */
   next: number;
 }
@@ -57,7 +62,7 @@ export function laidOut(state: GameState, next = 1): Scene {
     const taken = placesFor(r, factions.length);
     factions.forEach((faction, i) => pieces.push({ id: next++, region: r, faction, slot: places.indexOf(taken[i]), x: taken[i].x, y: taken[i].y, turn: taken[i].turn }));
   }
-  return { state, pieces, gone: [], next };
+  return { state, pieces, gone: [], cleared: [], next };
 }
 
 /** More pieces than this changing at once is no move: the position is laid out afresh. */
@@ -65,10 +70,11 @@ const MOST = 8;
 
 /**
  * The scene after the position changed. A piece that leaves one region while one of its
- * faction arrives in another has moved there. Other new pieces come from `hand()`, and
- * other pieces taken from an undecided region go to `court()`.
+ * faction arrives in another has moved there. Other new pieces come from `hand()`,
+ * other pieces taken from an undecided region go to `court()`, and those of a region
+ * that was decided go to `supply()`.
  */
-export function moved(scene: Scene, state: GameState, hand: () => At, court: () => At): Scene {
+export function moved(scene: Scene, state: GameState, hand: () => At, court: () => At, supply?: () => At): Scene {
   let changes = 0;
   for (const r of REGIONS) for (const f of FACTIONS) changes += Math.abs(wanted(state, r, f) - wanted(scene.state, r, f));
   // A power struggle clears a region: that is a few pieces more, and still a move.
@@ -100,8 +106,33 @@ export function moved(scene: Scene, state: GameState, hand: () => At, court: () 
     const came = left.findIndex((p) => p.faction === piece.faction);
     const from: At = came < 0 ? hand() : [left[came].x, left[came].y];
     if (came >= 0) left.splice(came, 1);
-    pieces.push({ ...piece, id: next++, slot, x: place.x, y: place.y, turn: place.turn, from });
+    pieces.push({ ...piece, id: next++, slot, x: place.x, y: place.y, turn: place.turn, from, slid: came >= 0 || undefined });
   }
-  const gone = left.map((p) => ({ id: p.id, faction: p.faction, x: p.x, y: p.y, to: cleared.includes(p.region) ? undefined : court() }));
-  return { state, pieces, gone, next };
+  const gone = left.map((p): Gone => {
+    const kind = cleared.includes(p.region) ? "supply" : "court";
+    return { id: p.id, faction: p.faction, x: p.x, y: p.y, kind, to: kind === "court" ? court() : supply?.() };
+  });
+  return { state, pieces, gone, cleared, next };
+}
+
+/**
+ * A move is a card and then a follower to the court. When `next` is the position one
+ * such move after `prev`, this is the position between the two, for the screen to show
+ * the card first. Null when there is nothing between them to show.
+ */
+export function between(prev: GameState, next: GameState): GameState | null {
+  const play = next.events.find((e) => e.t === "play");
+  const summon = next.events.find((e) => e.t === "summon");
+  if (play?.t !== "play" || summon?.t !== "summon" || play.effect.t === "none") return null;
+  let mid: GameState;
+  try {
+    mid = afterEffect(prev, play.effect);
+  } catch {
+    return null;
+  }
+  // It lies between them only when the summoned follower is all that is still to change.
+  const end = JSON.parse(JSON.stringify(mid.regions)) as GameState["regions"];
+  end[summon.region].followers[summon.faction]--;
+  const same = REGIONS.every((r) => FACTIONS.every((f) => end[r].followers[f] === next.regions[r].followers[f]) && end[r].result === next.regions[r].result);
+  return same && mid.order.join() === next.order.join() ? mid : null;
 }

@@ -50,6 +50,6 @@ export default defineConfig({
     // Most tests need no browser: a test file that does says so in its first
     // line, `// @vitest-environment jsdom`.
     environment: "node",
-    include: ["src/**/*.test.{ts,tsx}", "server/src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}", "trial/**/*.test.ts", "server/src/**/*.test.ts"],
   },
 });

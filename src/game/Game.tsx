@@ -29,12 +29,21 @@ const opened = (): Online => {
   return mine ? { at: "game", entry: mine } : { at: "join", ...invite };
 };
 
-export function Game({ theme }: { theme: Theme }) {
-  const [saved, setSaved] = React.useState<Saved | null>(loadSaved);
+/**
+ * The whole game. It opens the game kept on this device, and keeps it there. The trial
+ * version gives `start`, a game to open instead (null for the start screen), and keeps nothing.
+ */
+export function Game({ theme, start }: { theme: Theme; start?: Saved | null }) {
+  const keep = start === undefined;
+  const [saved, setSaved] = React.useState<Saved | null>(() => (keep ? loadSaved() : start));
   const [rules, setRules] = React.useState(false);
-  const [online, setOnline] = React.useState<Online>(opened);
-  React.useEffect(() => storeSaved(saved), [saved]);
-  React.useEffect(tidyInvite, []);
+  const [online, setOnline] = React.useState<Online>(() => (keep ? opened() : null));
+  React.useEffect(() => {
+    if (keep) storeSaved(saved);
+  }, [keep, saved]);
+  React.useEffect(() => {
+    if (keep) tidyInvite();
+  }, [keep]);
   const onRules = () => setRules(true);
   const lobby = () => setOnline({ at: "lobby" });
   const open = (entry: OnlineEntry) => setOnline({ at: "game", entry });
@@ -58,7 +67,7 @@ export function Game({ theme }: { theme: Theme }) {
 }
 
 /** How long the computer waits before it moves, so that its move can be followed. */
-export const pace = { think: 900 };
+export const pace = { think: 900, settle: 1100 };
 
 /** The card in hand and what was tapped for it so far. */
 interface Sel {
@@ -69,7 +78,8 @@ interface Sel {
   summon: Summon | null;
 }
 
-type Popup = null | "menu" | "pass" | "struggle" | "leave" | "resign";
+/** "settle": a power struggle is being shown on the map, and its popup comes after it. */
+type Popup = null | "menu" | "pass" | "settle" | "struggle" | "leave" | "resign";
 
 /** A game played through the server: this device plays one seat, and its moves go there. */
 interface OnlineSeat {
@@ -149,6 +159,11 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
   const move: Move | null = sel && effect && (sel.summon || !summons.length) ? { t: "play", seat, card: sel.card, effect, summon: sel.summon } : null;
     const shown: GameState = looking ? states[back] : move ? applyMove(live, move) : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
 
+  /** A region was decided: the map shows it first, unless the player wants no movement. */
+  const showStruggle = () => {
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setPopup(pace.settle > 0 && !still ? "settle" : "struggle");
+  };
   const commit = (m: Move) => {
     if (online) {
       setSel(null);
@@ -158,7 +173,8 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
     const next = applyMove(live, m);
     onChange({ ...saved, moves: [...saved.moves, m] });
     setSel(null);
-    setPopup(next.events.some((e) => e.t === "struggle") && !next.result ? "struggle" : null);
+    if (next.events.some((e) => e.t === "struggle") && !next.result) showStruggle();
+    else setPopup(null);
   };
   // Online, moves arrive from the server: a region that was decided meanwhile is shown as on one device.
   const seen = React.useRef(states.length);
@@ -166,8 +182,14 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
     if (!online || states.length === seen.current) return;
     seen.current = states.length;
     setSel(null);
-    if (live.events.some((e) => e.t === "struggle") && !over) setPopup("struggle");
+    if (live.events.some((e) => e.t === "struggle") && !over) showStruggle();
   }, [states.length]);
+  // The map shows the struggle first: the disc falls and the followers leave. Then the popup tells how it went.
+  React.useEffect(() => {
+    if (popup !== "settle") return;
+    const timer = setTimeout(() => setPopup((p) => (p === "settle" ? "struggle" : p)), pace.settle);
+    return () => clearTimeout(timer);
+  }, [popup]);
   // The computer moves when it is its turn and nothing else asks for attention.
   const computer = over ? null : (saved.computers?.[seat] ?? null);
   const commitRef = React.useRef(commit);
@@ -198,8 +220,13 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
 
   const choices: Pick[] = looking || !sel || move ? [] : effect ? summons.map((s) => ({ k: "piece", ...s })) : step!.choices;
   const chosen: Pick[] = sel && !effect ? sel.picks : [];
+  const struggle = live.events.find((e) => e.t === "struggle");
+  /** The map is showing a power struggle: nothing is asked until it has. */
+  const settling = popup === "settle";
   const prompt = looking
     ? `Looking back: ${back === 0 ? "the start of the game" : `move ${back} of ${states.length - 1}`}.`
+    : settling && struggle?.t === "struggle"
+      ? struggleText(theme, struggle.region, struggle.result)
     : over
       ? ""
       : !sel
@@ -218,7 +245,6 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
             ? `${effect.t === "none" ? `${theme.cards[sel.card].name} has no effect now. ` : ""}Choose a follower to summon to your court.`
             : promptText(theme, live, sel.card, sel.picks, step!.choices);
 
-  const struggle = live.events.find((e) => e.t === "struggle");
   const last = live.events.filter((e) => e.t !== "end").map((e) => eventText(theme, names, e, live));
 
   return (
@@ -261,12 +287,12 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
               <p className="prompt" data-prompt aria-live="polite">
                 {prompt}
               </p>
-              {!looking && !sel && !computer && mine && (
+              {!looking && !sel && !computer && !settling && mine && (
                 <button className="btn" onClick={pass} disabled={online?.busy} data-pass>
                   Pass
                 </button>
               )}
-              {!looking && !sel && online && mine && live.passes < names.length - 1 && (
+              {!looking && !sel && !settling && online && mine && live.passes < names.length - 1 && (
                 <button className="btn" onClick={() => online.setStanding(true)} disabled={online.busy} title="Pass now and on every turn, until someone plays a card or the region is decided" data-pass-on>
                   Keep passing
                 </button>
@@ -303,7 +329,7 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
                   </button>
                 </div>
               </div>
-            ) : computer || !mine ? null : (
+            ) : computer || settling || !mine ? null : (
               <div className="hand" data-hand aria-busy={online?.busy || undefined}>
                 {live.players[seat].hand.map((card, i) => (
                   <button key={i} className="card" onClick={() => setSel({ index: i, card, picks: [], summon: null })} data-card={card}>
@@ -425,13 +451,19 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
 /** Each player's court: followers per faction, complete sets, and cards left. */
 function Courts({ theme, state, names, seats, turn, you, deadline }: { theme: Theme; state: GameState; names: string[]; seats: number[]; turn: number; you?: Seat; deadline?: number | null }) {
   const teams = teamsOf(state);
+  // Who passed since the last card: the seats before the one to move.
+  const n = state.players.length;
+  const passed = (i: number) => !state.result && Array.from({ length: state.passes }, (_, k) => (((state.turn - 1 - k) % n) + n) % n).includes(i);
+  const begun = React.useRef(false);
+  React.useEffect(() => void (begun.current = true), []);
   return (
     <ul className="courts" aria-label="The courts">
       {seats.map((i) => [i, state.players[i]] as const).map(([i, p]) => (
-        <li key={i} className={i === turn ? "court court-turn" : "court"} data-court={i}>
+        <li key={i} className={`court${i === turn ? " court-turn" : ""}${passed(i) ? " court-passed" : ""}`} data-court={i} data-passed={passed(i) ? "" : undefined}>
           <span className="court-name">
             {names[i]}
             {i === you && <small> you</small>}
+            {passed(i) && <span className="sr"> passed</span>}
             {teams.length < names.length && <small> team {teams.findIndex((t) => t.includes(i)) + 1}</small>}
           </span>
           <small className="court-cards">
@@ -440,7 +472,7 @@ function Courts({ theme, state, names, seats, turn, you, deadline }: { theme: Th
           <span className="court-row">
             {FACTIONS.map((f) => (
               <span key={f} className="court-n" aria-label={`${p.court[f]} ${theme.factions[f].name}`}>
-                <PieceIcon theme={theme} faction={f} /> {p.court[f]}
+                <PieceIcon theme={theme} faction={f} /> <Arrived key={p.court[f]} n={p.court[f]} moving={begun.current} />
               </span>
             ))}
           </span>
@@ -448,6 +480,12 @@ function Courts({ theme, state, names, seats, turn, you, deadline }: { theme: Th
       ))}
     </ul>
   );
+}
+
+/** A number of followers in a court. One that has just changed shows it when the follower arrives. */
+function Arrived({ n, moving }: { n: number; moving: boolean }) {
+  const [fresh] = React.useState(moving);
+  return <span className={fresh ? "court-new" : undefined}>{n}</span>;
 }
 
 /** The end takes the place of the hand, so the map stays in view. */
