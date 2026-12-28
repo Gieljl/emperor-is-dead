@@ -2,7 +2,7 @@
 // ground. Board.tsx puts the names and the pieces on it. All of it is our own
 // drawing.
 
-import { FACTIONS, Faction, HOME, REGIONS, RegionId } from "../engine/data";
+import { Faction, REGIONS, RegionId } from "../engine/data";
 import { ARRAKIS } from "./arrakis";
 import { contours, flowing, hills } from "./contours";
 import { Point, distance, inside, linesOf, outline, pathOf, raggedRing } from "./geometry";
@@ -129,10 +129,8 @@ const drawGround = () => {
     .filter(([, l]) => !l.coast)
     .map(([name]) => pathOf(lines[name], false))
     .join("");
-  // A home has the colour of its faction and a pale line round it, on its border.
-  const homes = FACTIONS.map((f) => regionPath(HOME[f])).join("");
   const edge = pathOf(coast);
-  return `<defs>${gradients}</defs>${desert()}<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="19" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="11" stroke-linejoin="round"/>${REGIONS.map(land).join("")}<path d="${borders}" fill="none" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/><path d="${homes}" fill="none" stroke="${PALE}" stroke-width="7" stroke-linejoin="round"/>${stone()}`;
+  return `<defs>${gradients}</defs>${desert()}<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="19" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="11" stroke-linejoin="round"/>${REGIONS.map(land).join("")}<path d="${borders}" fill="none" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>${stone()}`;
 };
 
 /** The land as SVG markup, to put inside an <svg> with the map's size as its viewBox. */

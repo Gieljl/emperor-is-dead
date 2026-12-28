@@ -20,7 +20,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
 - **An explanation is one plain sentence** on a line of its own, and none where the name says enough. The rulebook has the rest.
 - **On the map a dashed edge can be chosen, a solid one is chosen.**
 - **A shape as well as a colour** tells the factions apart.
-- **A home has a pale line round it.** The three home regions have the colour of their faction and a thin pale line on their border (`drawGround` in `draw.ts`); the owner chose this on 28 December 2026. The struggle that is now has a heavy pale line on a dark one, and its land is lit (`.edge-now`).
+- **A home has a line round it in the colour of its faction's pieces**, with a pale edge as the pieces have (`.edge-home` in `Board.tsx`); the owner chose this on 28 December 2026. The struggle that is now has a heavy pale line on a dark one, and its land is lit (`.edge-now`).
 - Letters have a contrast of at least 4.5 to 1 on what they stand on.
 - A new colour or size gets a name in `src/style/tokens.css` first.
 

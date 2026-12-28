@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FACTIONS, Faction, REGIONS } from "./engine/data";
+import { FACTIONS, Faction, HOME, REGIONS } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
 import { GROUND, LANDING, NIGHT, PALE, PIECE, groundMarkup, regionPath } from "./map/draw";
@@ -114,7 +114,14 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
         </linearGradient>
       </defs>
       <g dangerouslySetInnerHTML={ground} />
-      {/* The struggle that is now: a heavy pale line on a dark one, and its land lit. A home has a thin pale line. */}
+      {/* A home has a line round it in the colour of its faction's pieces, with a pale edge as they have. */}
+      {FACTIONS.map((f) => (
+        <g key={f} className="edge-home" data-home={HOME[f]}>
+          <path d={regionPath(HOME[f])} stroke={PALE} strokeWidth="15" />
+          <path d={regionPath(HOME[f])} stroke={theme.factions[f].color} strokeWidth="9" />
+        </g>
+      ))}
+      {/* The struggle that is now: a heavy pale line on a dark one, and its land lit. A home has a line in its faction's colour. */}
       {now && <path d={regionPath(now)} className="edge-now-under" />}
       {now && <path d={regionPath(now)} className="edge-now" />}
       {REGIONS.map((r) => {
