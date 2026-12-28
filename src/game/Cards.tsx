@@ -3,6 +3,7 @@ import { CARDS, CardId, FACTIONS, Faction, SUPPORT_OF } from "./engine/data";
 import { contours, flowing, hills } from "./map/contours";
 import { GROUND, NIGHT, PALE } from "./map/draw";
 import { Block, WoodPiece, Wood } from "./pieces";
+import { still } from "./settings";
 import { Theme } from "./themes/theme";
 
 // A card is a playing card: a picture of what it does, drawn with the pieces of
@@ -161,8 +162,6 @@ export function CardFace({ theme, card, text, tray }: { theme: Theme; card: Card
   );
 }
 
-/** Whether the screen should stand still. */
-const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** How long a card is on its way up out of the hand, and back into it. The hand makes way in the same time (--slide). */
 const WAY = 250;

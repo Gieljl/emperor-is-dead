@@ -6,4 +6,4 @@
 .views-fit { position: relative; }
 .views-phone { position: absolute; left: 0; top: 0; transform-origin: 0 0; border: 1px solid var(--line); border-radius: var(--corner-card); background: var(--night); }
 .views-whole { flex: 1; min-height: 0; position: relative; }
-.views-whole .table, .views-whole .setup { height: 100%; }
+.views-whole :is(.table, .page, .home, .camp) { height: 100%; }
