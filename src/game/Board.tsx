@@ -3,13 +3,16 @@ import { FACTIONS, Faction, REGIONS } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
 import { GROUND, NIGHT, PALE, PIECE, groundMarkup, regionPath } from "./map/draw";
+import { STEP } from "./map/places";
+import { Scene, laidOut, moved } from "./play/scene";
 import { Pick, samePick } from "./play/picks";
 import { Theme } from "./themes/theme";
 
-/** How far the followers of a region stand apart, and how large they are drawn. */
-const SPREAD = 74;
-const SCALE = 1.7;
-/** The followers stand this far under the name. */
+/** How large a piece is drawn, how thick the wood is, and how far its top is foreshortened. */
+const SCALE = 1.2;
+const THICK = 9;
+const SLANT = 0.85;
+/** A decided region's disc lies this far under its name. */
 const UNDER = 76;
 
 interface Props {
@@ -20,10 +23,12 @@ interface Props {
   /** What was tapped for the move in hand. */
   chosen: Pick[];
   onPick: (pick: Pick) => void;
+  /** Whose pieces are moving: who is playing a card, or made the last move. */
+  seat: number;
 }
 
 /** The map with everything on it. A dashed edge can be chosen, a solid one is chosen. */
-export function Board({ theme, state, choices, chosen, onPick }: Props) {
+export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
   const [w, h] = ARRAKIS.size;
   // The land is a large drawing that never changes: React leaves it alone.
   const ground = React.useMemo(() => ({ __html: groundMarkup() }), []);
@@ -37,8 +42,45 @@ export function Board({ theme, state, choices, chosen, onPick }: Props) {
     onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(p)),
   });
 
+  // The pieces as they lie, and which of them are on their way: see scene.ts.
+  const svg = React.useRef<SVGSVGElement>(null);
+  const [scene, setScene] = React.useState<Scene>(() => laidOut(state));
+  let shown = scene;
+  if (scene.state !== state) {
+    /** The middle of something on the screen, on the map: where pieces come from and go to. */
+    const at = (selector: string): [number, number] => {
+      const el = document.querySelector(selector)?.getBoundingClientRect();
+      const ctm = svg.current?.getScreenCTM?.();
+      if (!el?.width || !ctm) return [w / 2, h + 200];
+      const p = new DOMPoint(el.left + el.width / 2, el.top + el.height / 2).matrixTransform(ctm.inverse());
+      return [p.x, p.y];
+    };
+    // A card being played lies under the map; a move that was made comes from its player's court.
+    const court = () => at(`[data-court="${seat}"]`);
+    shown = moved(scene, state, () => (document.querySelector("[data-chosen]") ? at("[data-chosen]") : court()), court);
+    setScene(shown);
+  }
+  const wood = (f: Faction) => {
+    const c = theme.factions[f].color;
+    return [mix(c, "#000000", 0.2), mix(c, "#000000", 0.35), mix(c, "#000000", 0.65)];
+  };
+
   return (
-    <svg className="board" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="The map of Arrakis">
+    <svg className="board" ref={svg} viewBox={`0 0 ${w} ${h}`} role="img" aria-label="The map of Arrakis">
+      <defs>
+        {FACTIONS.map((f) => (
+          <linearGradient key={f} id={`wood-${f}`}>
+            {wood(f).map((c, i) => (
+              <stop key={i} offset={[0, 0.35, 1][i]} stopColor={c} />
+            ))}
+          </linearGradient>
+        ))}
+        <linearGradient id="wood-none">
+          <stop offset="0" stopColor="#5a6672" />
+          <stop offset=".35" stopColor="#3a4651" />
+          <stop offset="1" stopColor="#0d141a" />
+        </linearGradient>
+      </defs>
       <g dangerouslySetInnerHTML={ground} />
       {now && <path d={regionPath(now)} className="edge-now" />}
       {REGIONS.map((r) => {
@@ -55,45 +97,92 @@ export function Board({ theme, state, choices, chosen, onPick }: Props) {
         );
       })}
       {REGIONS.map((r) => {
+        const result = state.regions[r].result;
         const [x, y0] = ARRAKIS.spots[r].name;
-        const y = y0 + UNDER;
-        const { followers, result } = state.regions[r];
-        if (result)
-          return (
-            <g key={r} transform={`translate(${x} ${y})`} className="disc" data-disc={r}>
-              <circle r="38" cy="4" fill={NIGHT} opacity=".5" />
-              <circle r="37" fill={result === "unstable" ? NIGHT : theme.factions[result].color} stroke={PALE} strokeWidth="4" />
-              {result === "unstable" ? <path d="M-14 -14L14 14M14 -14L-14 14" stroke={PALE} strokeWidth="6" /> : <path d={PIECE[result]} fill={PALE} transform="scale(1.05)" />}
+        return (
+          result && (
+            <g key={r} transform={`translate(${x} ${y0 + UNDER})`} className="disc" data-disc={r}>
+              <Disc theme={theme} result={result} />
             </g>
-          );
-        const here = FACTIONS.filter((f) => followers[f]);
-        return here.map((f, i) => {
-          const pick: Pick = { k: "piece", region: r, faction: f };
-          const open = can(pick);
-          return (
-            <g key={r + f} transform={`translate(${x + (i - (here.length - 1) / 2) * SPREAD} ${y})`} className={open ? "piece piece-choice" : "piece"} data-piece={`${r}:${f}`} aria-label={open ? `${theme.factions[f].name} in ${theme.regions[r]}` : undefined} {...(open ? press(pick) : {})}>
-              {/* Room for a finger round the follower. */}
-              <rect x={-SPREAD / 2} y="-46" width={SPREAD} height="92" fill="transparent" />
-              {(open || is(pick)) && <circle r="35" className={is(pick) ? "ring-chosen" : "ring-choice"} />}
-              <Follower theme={theme} faction={f} n={followers[f]} />
+          )
+        );
+      })}
+      {shown.gone.map((g) => (
+        <g key={`gone-${g.id}`} className="piece" style={{ transform: `translate(${g.x}px, ${g.y}px)` }}>
+          <g className={g.to ? "piece-leave" : "piece-fade"} style={g.to ? ({ "--dx": g.to[0] - g.x, "--dy": g.to[1] - g.y } as React.CSSProperties) : undefined}>
+            <Block theme={theme} faction={g.faction} />
+          </g>
+        </g>
+      ))}
+      {shown.pieces.map((p) => {
+        const pick: Pick = { k: "piece", region: p.region, faction: p.faction };
+        const open = can(pick);
+        const name = `${theme.factions[p.faction].name} in ${theme.regions[p.region]}`;
+        return (
+          <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={open ? "piece piece-choice" : "piece"} data-piece={`${p.region}:${p.faction}`} aria-label={open ? name : undefined} {...(open ? press(pick) : {})}>
+            <g className={p.from ? "piece-arrive" : undefined} style={p.from ? ({ "--dx": p.from[0] - p.x, "--dy": p.from[1] - p.y } as React.CSSProperties) : undefined}>
+              {/* Room for a finger round the piece. */}
+              <circle r={STEP / 2} fill="transparent" />
+              {(open || is(pick)) && <circle r={STEP / 2 - 1} cy="3" className={is(pick) ? "ring-chosen" : "ring-choice"} />}
+              <g transform={`rotate(${p.turn})`}>
+                <Block theme={theme} faction={p.faction} />
+              </g>
+              <title>{name}</title>
             </g>
-          );
-        });
+          </g>
+        );
       })}
       <Ship theme={theme} n={unstable(state)} />
     </svg>
   );
 }
 
-function Follower({ theme, faction, n }: { theme: Theme; faction: Faction; n: number }) {
+/** A colour a part of the way to another: "#rrggbb" both. */
+function mix(a: string, b: string, part: number) {
+  const of = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const [x, y] = [of(a), of(b)];
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * part).toString(16).padStart(2, "0")).join("");
+}
+
+/** The steps down the side of a piece: its shape drawn again a little lower, down to the table. */
+const DOWN = [THICK, THICK * 0.8, THICK * 0.6, THICK * 0.4, THICK * 0.2];
+
+/**
+ * A follower: a block of wood in the shape and colour of its faction, seen a little
+ * from above, so that its side shows and its top is foreshortened. A plain shape
+ * below it is its shadow.
+ */
+function Block({ theme, faction }: { theme: Theme; faction: Faction }) {
+  const size = `scale(${SCALE} ${SCALE * SLANT})`;
+  const top = `translate(0 ${-THICK / 2}) ${size}`;
+  const color = theme.factions[faction].color;
   return (
-    <g transform={`scale(${SCALE})`}>
-      <path d={PIECE[faction]} transform="translate(0 3)" fill={NIGHT} opacity=".55" stroke={NIGHT} strokeWidth="5" strokeLinejoin="round" />
-      <path d={PIECE[faction]} fill={theme.factions[faction].color} stroke={PALE} strokeWidth="3" strokeLinejoin="round" />
-      <text y={faction === "scottish" ? 13 : 9} className="piece-count" fill={theme.factions[faction].ink}>
-        {n}
-      </text>
-    </g>
+    <>
+      <path d={PIECE[faction]} transform={`translate(4 ${THICK / 2 + 4}) ${size}`} fill="#0b1014" fillOpacity=".45" />
+      {/* A dark line round the whole piece sets it off from ground of its own colour. */}
+      <path d={PIECE[faction]} transform={`translate(0 ${THICK / 2}) ${size}`} fill={NIGHT} stroke={NIGHT} strokeWidth="2.6" strokeLinejoin="round" />
+      <path d={PIECE[faction]} transform={top} fill={NIGHT} stroke={NIGHT} strokeWidth="2.6" strokeLinejoin="round" />
+      {DOWN.map((d) => (
+        <path key={d} d={PIECE[faction]} transform={`translate(0 ${d - THICK / 2}) ${size}`} fill={`url(#wood-${faction})`} />
+      ))}
+      <path d={PIECE[faction]} transform={top} fill={mix(color, "#ffffff", 0.12)} stroke={mix(color, "#ffffff", 0.5)} strokeWidth="1.4" strokeLinejoin="round" />
+    </>
+  );
+}
+
+/** The disc on a decided region: a wooden counter with the sign of the faction that holds it, or a cross. */
+function Disc({ theme, result }: { theme: Theme; result: Faction | "unstable" }) {
+  const [r, thick] = [36, 8];
+  const wood = result === "unstable" ? "none" : result;
+  return (
+    <>
+      <ellipse cx="4" cy={thick / 2 + 5} rx={r} ry={r * SLANT} fill="#0b1014" fillOpacity=".4" />
+      <path d={`M${-r} ${-thick / 2}V${thick / 2}A${r} ${r * SLANT} 0 0 0 ${r} ${thick / 2}V${-thick / 2}Z`} fill={`url(#wood-${wood})`} />
+      <g transform={`translate(0 ${-thick / 2}) scale(1 ${SLANT})`}>
+        <circle r={r} fill={result === "unstable" ? "#2c3944" : theme.factions[result].color} stroke={PALE} strokeWidth="4" />
+        {result === "unstable" ? <path d="M-14 -14L14 14M14 -14L-14 14" stroke={PALE} strokeWidth="6" /> : <path d={PIECE[result]} fill={PALE} />}
+      </g>
+    </>
   );
 }
 

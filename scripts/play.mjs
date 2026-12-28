@@ -64,6 +64,8 @@ async function play(browser, screen) {
       const region = await tap.getAttribute("data-region");
       const box = await (region ? page.locator(`[data-name="${region}"]`) : tap).boundingBox();
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      // A piece on its way from the card to the map.
+      if (shots && moves === 3 && taps === 0) await page.waitForTimeout(220), await shot("3b-on-its-way");
     }
     if (!half && moves > 12) (half = true), await shot("5-confirm");
     await page.locator("[data-confirm]").click();

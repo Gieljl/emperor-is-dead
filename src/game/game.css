@@ -63,17 +63,25 @@ button, input { font: inherit; color: inherit; }
 .zoom-tools { position: absolute; right: var(--gap-2); top: var(--gap-2); display: flex; flex-direction: column; gap: var(--gap-1); z-index: var(--layer-tools); }
 .board { display: block; width: 100%; height: 100%; font-family: var(--font); font-weight: 600; text-anchor: middle; }
 .region-name { font-size: 36px; pointer-events: none; }
-.piece-count { font-size: 22px; pointer-events: none; }
 .ship-name { font-size: 22px; fill: var(--pale); stroke: var(--night); stroke-width: 8px; stroke-linejoin: round; paint-order: stroke; }
 .edge-now { fill: none; stroke: var(--pale); stroke-width: 7px; stroke-linejoin: round; pointer-events: none; }
 .edge-choice { fill: rgba(247, 232, 196, 0.16); stroke: var(--pale); stroke-width: 9px; stroke-dasharray: 22 16; stroke-linejoin: round; cursor: pointer; }
 .edge-choice:hover { fill: rgba(247, 232, 196, 0.32); }
 .edge-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--pale); stroke-width: 9px; stroke-linejoin: round; pointer-events: none; }
+/* A piece slides to its place, flies in from the hand and out to a court. */
+.piece { transition: transform var(--slow) ease; }
+.piece-arrive { animation: arrive var(--slow) cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+.piece-leave { animation: leave var(--slow) ease-in forwards; }
+.piece-fade { animation: fade var(--slow) ease-in forwards; }
+@keyframes arrive { from { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.8); } }
+@keyframes leave { 70% { opacity: 1; } to { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.4); opacity: 0; } }
+@keyframes fade { to { transform: translateY(-30px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .piece { transition: none; } .piece-arrive, .piece-leave, .piece-fade { animation-duration: 1ms; } }
 /* A follower or disc that cannot be chosen lets a tap through to its region. */
 .piece:not(.piece-choice), .disc { pointer-events: none; }
 .piece-choice { cursor: pointer; }
-.ring-choice { fill: rgba(247, 232, 196, 0.3); stroke: var(--pale); stroke-width: 5px; stroke-dasharray: 12 9; }
-.ring-chosen { fill: rgba(247, 232, 196, 0.45); stroke: var(--pale); stroke-width: 5px; }
+.ring-choice { fill: rgba(247, 232, 196, 0.35); stroke: var(--pale); stroke-width: 4px; stroke-dasharray: 9 7; }
+.ring-chosen { fill: rgba(247, 232, 196, 0.5); stroke: var(--pale); stroke-width: 4px; }
 .board [role="button"]:focus-visible { outline: 4px solid var(--pale); }
 
 /* The courts. */

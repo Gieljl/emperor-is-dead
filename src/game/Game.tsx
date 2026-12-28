@@ -123,7 +123,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
 
       <div className="map">
         <ZoomPan aspect={ARRAKIS.size[0] / ARRAKIS.size[1]}>
-          <Board theme={theme} state={shown} choices={choices} chosen={chosen} onPick={onPick} />
+          <Board theme={theme} state={shown} choices={choices} chosen={chosen} onPick={onPick} seat={sel || looking ? seat : (saved.moves.at(-1)?.seat ?? seat)} />
         </ZoomPan>
       </div>
 

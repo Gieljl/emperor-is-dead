@@ -29,6 +29,8 @@ const coast = outline(lines, ARRAKIS.coast);
 
 /** The outline of a region, for the screen to light up and to tap. */
 export const regionPath = (r: RegionId) => pathOf(shape[r]);
+/** The outline of a region as points. */
+export const shapeOf = (r: RegionId) => shape[r];
 
 // ------------------------------------------------------------- the land
 
