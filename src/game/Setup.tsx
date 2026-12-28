@@ -1,5 +1,8 @@
 import * as React from "react";
+import { AddToHome } from "./AddToHome";
 import { LEVELS, Level } from "./ai/ai";
+import { isStandalone } from "./device";
+import { Modal } from "./Modal";
 import { Saved } from "./saved";
 import { Theme } from "./themes/theme";
 
@@ -19,6 +22,7 @@ export function Setup({ theme, onStart, onRules }: { theme: Theme; onStart: (sav
   const [names, setNames] = React.useState(() => [0, 1, 2, 3].map((i) => storedNames()[i] ?? ""));
   /** Who plays each seat: a person, or the computer at a level. Alone at the start, so against the computer. */
   const [kinds, setKinds] = React.useState<(Level | null)[]>([null, "normal", "normal", "normal"]);
+  const [install, setInstall] = React.useState(false);
   const start = () => {
     const computers = kinds.slice(0, count);
     const several = computers.filter(Boolean).length > 1;
@@ -65,7 +69,17 @@ export function Setup({ theme, onStart, onRules }: { theme: Theme; onStart: (sav
         <button className="btn" onClick={onRules}>
           How to play
         </button>
+        {!isStandalone() && (
+          <button className="btn" onClick={() => setInstall(true)} data-install-guide>
+            Add to Home Screen
+          </button>
+        )}
       </section>
+      {install && (
+        <Modal title="Add to Home Screen" onClose={() => setInstall(false)} wide>
+          <AddToHome theme={theme} />
+        </Modal>
+      )}
     </main>
   );
 }

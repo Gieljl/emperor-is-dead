@@ -7,6 +7,7 @@ import { ARRAKIS } from "./map/arrakis";
 import { GROUND } from "./map/draw";
 import { Log, LookBack, loadLogOpen, storeLogOpen } from "./History";
 import { Modal } from "./Modal";
+import { NewVersion } from "./NewVersion";
 import { PieceIcon, ResultDisc, Sign } from "./pieces";
 import { Pick, nextPicks, previewOf, samePick, waysOf } from "./play/picks";
 import { storyOf } from "./play/story";
@@ -25,6 +26,7 @@ export function Game({ theme }: { theme: Theme }) {
     <>
       {saved ? <Table theme={theme} saved={saved} onChange={setSaved} onRules={() => setRules(true)} /> : <Setup theme={theme} onStart={setSaved} onRules={() => setRules(true)} />}
       {rules && <Rulebook theme={theme} onClose={() => setRules(false)} />}
+      <NewVersion />
     </>
   );
 }
