@@ -29,6 +29,7 @@ const any = (list) => list[Math.floor(random() * list.length)];
 async function device(browser, screen, errors) {
   const context = await browser.newContext({ viewport: { width: screen.width, height: screen.height }, hasTouch: screen.name !== "computer", deviceScaleFactor: shots ? 2 : 1 });
   const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
   page.on("pageerror", (e) => errors.push(`${screen.name}: ${e}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${screen.name}: ${m.text()}`));
   page.shot = async (name) => shots && (await page.screenshot({ path: `shots/online-${screen.name}-${name}.png` }));
@@ -40,6 +41,16 @@ async function device(browser, screen, errors) {
 
 /** One turn of whoever is asked something. Returns false when nothing is asked of this page. */
 async function turn(page, n) {
+  try {
+    return await act(page, n);
+  } catch (e) {
+    // A region decided by the friend's move came up while this player reached for a card: that is answered first.
+    if (await page.locator("[data-struggle-ok]").count()) return true;
+    throw e;
+  }
+}
+
+async function act(page, n) {
   if (await page.locator("[data-struggle-ok]").count()) {
     if (n > 8) await page.shot("5-struggle");
     await page.locator("[data-struggle-ok]").click();

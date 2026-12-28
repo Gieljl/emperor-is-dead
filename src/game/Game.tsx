@@ -177,8 +177,9 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
     else setPopup(null);
   };
   // Online, moves arrive from the server: a region that was decided meanwhile is shown as on one device.
+  // Before the screen is drawn, so that the hand is not there for a moment first.
   const seen = React.useRef(states.length);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!online || states.length === seen.current) return;
     seen.current = states.length;
     setSel(null);
