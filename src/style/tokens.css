@@ -55,8 +55,9 @@
   --play-w: 48rem;
   /* The edge of a card that lies over another, and a follower's place on a card: free, taken up, left. */
   /* The paper round the picture of a card: it sets one card off from the next in a hand. */
-  --card-rim: 2px;
-  --card-edge: -2px 0 5px rgba(0, 0, 0, 0.35);
+  --card-rim: 4px;
+  /* The edge of a card in the hand: a fine line round its paper, and its shadow on the card under it. */
+  --card-edge: 0 0 0 1px var(--card-dim), -3px 0 5px rgba(0, 0, 0, 0.3);
   --lay-open: rgba(247, 232, 196, 0.16);
   --lay-chosen: rgba(247, 232, 196, 0.45);
   /* The pile of played cards beside a court: a card, the tab with its number, and the cards under the top one. */
