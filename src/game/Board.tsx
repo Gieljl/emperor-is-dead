@@ -2,7 +2,7 @@ import * as React from "react";
 import { FACTIONS, Faction, REGIONS } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
-import { GROUND, LANDING, NIGHT, PALE, PIECE, STORE, groundMarkup, regionPath } from "./map/draw";
+import { GROUND, LANDING, NIGHT, PALE, PIECE, STORE, groundMarkup, inStore, regionPath } from "./map/draw";
 import { STEP } from "./map/places";
 import { Block, SLANT } from "./pieces";
 import { Scene, between, laidOut, moved } from "./play/scene";
@@ -12,7 +12,7 @@ import { Theme } from "./themes/theme";
 /** Beside the map, left and right, lie the cards of the power struggles: this much room for them. */
 const BESIDE = 175;
 /** Above the map is open sand, with the rock of the supply off the north-east coast: this much room for it. */
-const ABOVE = 260;
+const ABOVE = 305;
 /** Under the map the table is bare: a card taken up rises over it, and not over the land. */
 const BELOW = 130;
 /** The width of the whole board, map and cards, to its height. */
@@ -224,7 +224,6 @@ function Fresh({ name, children }: { name: string | undefined; children: React.R
  * no court has, a row for each faction. Those a card places are taken from here, the last one first.
  */
 function SupplyTray({ theme, count }: { theme: Theme; count: (f: Faction) => number }) {
-  const [x0, y0] = STORE.first;
   return (
     <g aria-label="The supply" data-supply-tray>
       <text x={STORE.name[0]} y={STORE.name[1]} className="round-name">
@@ -232,18 +231,16 @@ function SupplyTray({ theme, count }: { theme: Theme; count: (f: Faction) => num
       </text>
       {FACTIONS.map((f, i) => {
         const n = Math.max(0, count(f));
-        // A row that is fuller than it is wide lies closer together, and still within the rock.
-        const step = Math.min(STORE.step, STORE.wide / Math.max(1, n));
-        const place = (k: number) => [x0 + k * step, y0 + i * STORE.rows];
+        // The one a card took lay at the end of the row: a follower on its way to a card starts there.
+        const from = inStore(i, n, n + 1);
         return (
           <g key={f} role="img" aria-label={`${n} ${theme.factions[f].name}`} data-supply={f} data-n={n}>
             {Array.from({ length: n }, (_, k) => (
-              <g key={k} transform={`translate(${place(k).join(" ")})`}>
+              <g key={k} transform={`translate(${inStore(i, k, n).join(" ")})`}>
                 <Block theme={theme} faction={f} />
               </g>
             ))}
-            {/* Where the last one was taken from: a follower on its way to a card starts here. */}
-            <circle cx={place(n)[0]} cy={place(n)[1]} r="18" fill="none" data-supply-from={f} />
+            <circle cx={from[0]} cy={from[1]} r="18" fill="none" data-supply-from={f} />
           </g>
         );
       })}
