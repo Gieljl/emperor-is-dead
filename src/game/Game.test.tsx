@@ -28,6 +28,9 @@ const open = () => {
   box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
   act(() => root.render(<Game theme={DUNE} />));
+  // From the homepage: on with the game that is kept, or to where a new one starts.
+  const way = $("[data-continue]") ?? $("[data-play]");
+  if (way) click(way);
   return () => act(() => root.unmount());
 };
 /** Who plays a seat: "" for a person, or a level of the computer. */
@@ -59,7 +62,7 @@ function playOn() {
 }
 
 describe("the game on screen", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => (localStorage.clear(), sessionStorage.clear()));
 
   it.each([2, 3, 4])("plays a game for %i from the start to the end, and keeps it", (players) => {
     const close = open();
@@ -194,7 +197,7 @@ describe("the game on screen", () => {
     expect($("[data-news]")!.textContent).toMatch(/^Player 1 plays Assemble: .* Player 1 summons /);
     expect(all("[data-card]")).toHaveLength(8); // the hand of player 2
     click($("[data-menu]"));
-    click(all(".menu button").find((b) => b.textContent === "Take back the last move"));
+    click(all(".menu button").find((b) => b.textContent!.trim() === "Take back the last move"));
     expect(stored().moves).toHaveLength(0);
     close();
   });
@@ -304,7 +307,7 @@ describe("the game on screen", () => {
     expect($("[data-news]")!.textContent).toMatch(/^Computer p/);
     expect(all("[data-card]")).toHaveLength(8);
     click($("[data-menu]"));
-    click(all(".menu button").find((b) => b.textContent === "Take back the last move"));
+    click(all(".menu button").find((b) => b.textContent!.trim() === "Take back the last move"));
     expect(stored().moves).toHaveLength(0);
     // To the end: the person passes every turn, the computer plays on.
     for (let i = 0; i < 200 && !$("[data-end]"); i++) {
