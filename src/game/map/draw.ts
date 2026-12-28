@@ -29,27 +29,27 @@ const coast = outline(lines, ARRAKIS.coast);
 
 
 /**
- * The landing rock: bare stone in the open sand off the south-east coast, where the invaders come
+ * The landing rock: bare stone in the open sand off the south coast, under the map, where the invaders come
  * down. It is drawn as the land is, in the grey of no faction, and has a place for a counter for
  * each region that may fall unstable before they invade.
  */
 const rock = raggedRing(
   [
-    [854, 1156],
-    [886, 1114],
-    [970, 1122],
-    [1052, 1106],
-    [1090, 1146],
-    [1062, 1196],
-    [974, 1208],
-    [888, 1194],
+    [819, 1276],
+    [851, 1234],
+    [935, 1242],
+    [1017, 1226],
+    [1055, 1266],
+    [1027, 1316],
+    [939, 1328],
+    [853, 1314],
   ],
   211,
 );
 export const LANDING: Point[] = [
-  [902, 1152],
-  [973, 1164],
-  [1044, 1150],
+  [867, 1272],
+  [938, 1284],
+  [1009, 1270],
 ];
 /** The outline of the landing rock as points. */
 export const landingRock = (): Point[] => rock;

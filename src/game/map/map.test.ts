@@ -42,8 +42,8 @@ describe("the map of Arrakis", () => {
     for (const p of rock) {
       expect(inside(p, coast)).toBe(false);
       expect(distance(p, coast)).toBeGreaterThan(20);
-      // The bottom of the board is the bottom of the map; the round cards stand to the right of it.
-      expect(p[1]).toBeLessThan(ARRAKIS.size[1] - 60);
+      // It lies on the table under the map, with room under it for its name.
+      expect(p[1]).toBeLessThan(ARRAKIS.size[1] + 60);
     }
     expect(LANDING).toHaveLength(3);
     for (const p of LANDING) {

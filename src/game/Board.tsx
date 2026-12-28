@@ -11,7 +11,9 @@ import { Theme } from "./themes/theme";
 import { ZoomTo } from "./ZoomPan";
 
 /** Beside the map, left and right, lie the cards of the power struggles: this much room for them. */
-const BESIDE = 175;
+const BESIDE = 205;
+/** They stand this far from the map, which leaves clear room between them and the edge of the screen. */
+const CARDS_OUT = 88;
 /** Above the map is open sand: room for the line of the supply in the corner of the view, and for the news of a move. */
 const ABOVE = 120;
 /** Under the map the table is bare: a card taken up rises over it, and not over the land. */
@@ -274,7 +276,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
         const result = view.regions[r].result;
         const open = can(pick);
         const from = before.indexOf(r);
-        const x = i < 4 ? -BESIDE / 2 : w + BESIDE / 2;
+        const x = i < 4 ? -CARDS_OUT : w + CARDS_OUT;
         const y = 120 + (i % 4) * 268;
         const words = theme.regions[r].split(" ");
         const lines = words.length > 2 ? [words.slice(0, -1).join(" "), words.at(-1)!] : words;
