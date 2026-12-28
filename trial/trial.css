@@ -1,0 +1,9 @@
+/* The choice of a screen in the trial version (Views.tsx). */
+.views { height: 100dvh; display: flex; flex-direction: column; }
+.views-bar { flex: none; justify-content: center; }
+.views-bar button { flex: 0 1 12rem; }
+.views-room { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--night-raised); }
+.views-fit { position: relative; }
+.views-phone { position: absolute; left: 0; top: 0; transform-origin: 0 0; border: 1px solid var(--line); border-radius: var(--corner-card); background: var(--night); }
+.views-whole { flex: 1; min-height: 0; position: relative; }
+.views-whole .table, .views-whole .setup { height: 100%; }

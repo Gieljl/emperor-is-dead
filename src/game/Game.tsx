@@ -17,10 +17,17 @@ import { eventText, leaderText, promptText, resultText, struggleText } from "./t
 import { Theme } from "./themes/theme";
 import { ZoomPan } from "./ZoomPan";
 
-export function Game({ theme }: { theme: Theme }) {
-  const [saved, setSaved] = React.useState<Saved | null>(loadSaved);
+/**
+ * The whole game. It opens the game kept on this device, and keeps it there. The trial
+ * version gives `start`, a game to open instead (null for the start screen), and keeps nothing.
+ */
+export function Game({ theme, start }: { theme: Theme; start?: Saved | null }) {
+  const keep = start === undefined;
+  const [saved, setSaved] = React.useState<Saved | null>(() => (keep ? loadSaved() : start));
   const [rules, setRules] = React.useState(false);
-  React.useEffect(() => storeSaved(saved), [saved]);
+  React.useEffect(() => {
+    if (keep) storeSaved(saved);
+  }, [keep, saved]);
   return (
     <>
       <Woods theme={theme} />

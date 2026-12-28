@@ -1,0 +1,8 @@
+{
+  "narrow": { "width": 320, "height": 568 },
+  "mini": { "name": "iPhone 13 mini", "width": 375, "height": 812 },
+  "phone": { "width": 390, "height": 844 },
+  "iphone": { "name": "iPhone 17", "width": 402, "height": 874 },
+  "landscape": { "width": 844, "height": 390 },
+  "computer": { "width": 1280, "height": 800 }
+}
