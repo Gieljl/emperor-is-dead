@@ -359,18 +359,29 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
       <div className="map">
         <ZoomPan aspect={BOARD_ASPECT}>
           <Board theme={theme} state={shown} choices={choices} chosen={chosen} onPick={onPick} seat={sel || looking ? seat : (saved.moves.at(-1)?.seat ?? seat)} back={sel?.undone}
-            // The followers that lie on the card in hand have left the supply.
-            supply={(f) => shown.supply[f] - (lying.includes(f) ? putTogether(live, sel!.card, f) : 0)}
           />
         </ZoomPan>
+        {/* The supply is no place on the map: it stands in the corner of its view, a piece and a number for each faction, as large however the map is zoomed. */}
+        <p className="supply" aria-label="The supply" data-supply-tray>
+          <small>Supply</small>
+          {FACTIONS.map((f) => {
+            // The followers that lie on the card in hand have left the supply.
+            const n = shown.supply[f] - (lying.includes(f) ? putTogether(live, sel!.card, f) : 0);
+            return (
+              <span key={f} role="img" aria-label={`${n} ${theme.factions[f].name}`} data-supply={f} data-n={n} data-supply-from={f}>
+                <PieceIcon theme={theme} faction={f} />
+                {n}
+              </span>
+            );
+          })}
+        </p>
+        {!sel && !looking && last.length > 0 && !over && read !== saved.moves.length && (
+          // What the last move did lies over the head of the map, which keeps its size from turn to turn. A tap puts it away.
+          <button className="news" onClick={() => setRead(saved.moves.length)} data-news>
+            <News theme={theme} names={names} events={last} />
+          </button>
+        )}
       </div>
-
-      {!sel && !looking && last.length > 0 && !over && read !== saved.moves.length && (
-        // What the last move did lies over the head of the map, which keeps its size from turn to turn. A tap puts it away.
-        <button className="news" onClick={() => setRead(saved.moves.length)} data-news>
-          <News theme={theme} names={names} events={last} />
-        </button>
-      )}
 
       <footer className="foot">
         {online?.trouble && (

@@ -47,16 +47,18 @@
   --tap: 44px;
 
   /* A card in the hand, a card taken up, and the foot that holds either: a line of a button's height above the hand. */
-  --hand-w: 88px;
+  --hand-w: 100px;
   --hand-h: 123px;
   --up-w: 166px;
   --up-h: 232px;
   --play-h: calc(var(--tap) + var(--gap-2) + var(--hand-h));
-  --play-w: 48rem;
+  /* The line of the supply in the corner of the map: the news of a move stands under it. */
+  --supply-h: 2.25rem;
+  --supply-w: 4rem;
+  --play-w: 54rem;
   /* The edge of a card that lies over another, and a follower's place on a card: free, taken up, left. */
   /* The paper round the picture of a card: it sets one card off from the next in a hand. */
-  --card-rim: 2px;
-  --card-edge: -2px 0 5px rgba(0, 0, 0, 0.35);
+  --card-rim: 4px;
   --lay-open: rgba(247, 232, 196, 0.16);
   --lay-chosen: rgba(247, 232, 196, 0.45);
   /* The pile of played cards beside a court: a card, the tab with its number, and the cards under the top one. */

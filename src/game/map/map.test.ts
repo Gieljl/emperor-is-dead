@@ -1,6 +1,6 @@
 import { BORDERS, REGIONS } from "../engine/data";
 import { ARRAKIS } from "./arrakis";
-import { LANDING, inStore, landingRock, storeRock } from "./draw";
+import { LANDING, landingRock } from "./draw";
 import { distance, inside, linesOf, outline } from "./geometry";
 
 describe("the map of Arrakis", () => {
@@ -42,8 +42,8 @@ describe("the map of Arrakis", () => {
     for (const p of rock) {
       expect(inside(p, coast)).toBe(false);
       expect(distance(p, coast)).toBeGreaterThan(20);
-      // The bottom of the board is the bottom of the map; the round cards stand to the right of it.
-      expect(p[1]).toBeLessThan(ARRAKIS.size[1] - 60);
+      // It lies on the table under the map, with room under it for its name.
+      expect(p[1]).toBeLessThan(ARRAKIS.size[1] + 60);
     }
     expect(LANDING).toHaveLength(3);
     for (const p of LANDING) {
@@ -53,19 +53,5 @@ describe("the map of Arrakis", () => {
     // The counters lie beside each other, not on each other.
     expect(Math.hypot(LANDING[0][0] - LANDING[1][0], LANDING[0][1] - LANDING[1][1])).toBeGreaterThan(60);
     expect(Math.hypot(LANDING[1][0] - LANDING[2][0], LANDING[1][1] - LANDING[2][1])).toBeGreaterThan(60);
-  });
-  it("the followers of the supply lie on its rock, well away from its edge, however many there are", () => {
-    const rock = storeRock();
-    for (const n of [1, 5, 7, 12, 18])
-      for (let i = 0; i < 3; i++)
-        for (let k = 0; k <= n; k++) {
-          const p = inStore(i, k, n + 1);
-          expect(inside(p, rock), `row ${i}, ${k} of ${n}`).toBe(true);
-          // Half a follower and as much again between it and the edge.
-          expect(distance(p, rock), `row ${i}, ${k} of ${n}`).toBeGreaterThan(40);
-        }
-    // And the rock keeps off the coast.
-    const coast = outline(linesOf(ARRAKIS), ARRAKIS.coast);
-    for (const p of rock) expect(distance(p, coast)).toBeGreaterThan(20);
   });
 });
