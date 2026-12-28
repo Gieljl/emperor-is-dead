@@ -3,3 +3,4 @@ dist
 dist-trial
 shots
 *.log
+/map
