@@ -35,6 +35,9 @@
   --slide: 250ms;
   --slow: 500ms;
   --flight: 650ms;
+  /* A follower to a court: up, a moment in the air, and away. A swap: its line, the flight, the line gone. */
+  --summon: 1100ms;
+  --swap: 1150ms;
   --tap: 44px;
 
   /* A card in the hand, a card taken up, and the foot that holds either: a line of a button's height above the hand. */

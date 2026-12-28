@@ -76,7 +76,29 @@ button, input { font: inherit; color: inherit; }
 @keyframes arrive { from { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.8); } }
 @keyframes leave { 70% { opacity: 1; } to { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.4); opacity: 0; } }
 @keyframes fade { to { transform: translateY(-30px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .piece { transition: none; } .piece-arrive, .piece-leave, .piece-fade { animation-duration: 1ms; } }
+/* A swap: a line between the two regions first, and the pieces slide along it. */
+.piece-slide { animation: slide var(--flight) var(--slide) ease backwards; }
+.swap-line { stroke: var(--pale); stroke-width: 5px; stroke-dasharray: 14 11; stroke-linecap: round; pointer-events: none; opacity: 0; animation: swap-line var(--swap) ease; }
+@keyframes slide { from { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)); } }
+@keyframes swap-line { 22%, 78% { opacity: 1; } }
+/* To a court: the piece comes up and hangs there a moment, so that it shows which one goes. */
+.piece-summon { animation: summon var(--summon) ease-in-out forwards; }
+@keyframes summon { 18%, 42% { transform: translateY(-16px) scale(1.35); } 88% { opacity: 1; } to { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.2); opacity: 0; } }
+/* A power struggle: the disc falls on the region, then its pieces go to the supply together. */
+.piece-store { animation: leave var(--flight) var(--slide) ease-in forwards; }
+.disc-drop, .mark-drop { animation: drop var(--slide) ease-out backwards; }
+.mark-drop { transform-box: fill-box; transform-origin: center; animation-delay: var(--flight); }
+@keyframes drop { from { transform: translateY(-40px) scale(1.9); opacity: 0; } }
+/* Two cards of the order change places: both come off the board, one passes over and one under. */
+.round { transition: transform var(--flight) ease; }
+.round-over { animation: round-over var(--flight) ease; }
+.round-under { animation: round-under var(--flight) ease; }
+@keyframes round-over { 50% { transform: translateX(40px) scale(1.12); } }
+@keyframes round-under { 50% { transform: translateX(-40px) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+  .piece, .round, .court { transition: none; }
+  .piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-new { animation-duration: 1ms; animation-delay: 0s; }
+}
 /* A follower or disc that cannot be chosen lets a tap through to its region. */
 .piece:not(.piece-choice), .disc { pointer-events: none; }
 .piece-choice { cursor: pointer; }
@@ -89,6 +111,14 @@ button, input { font: inherit; color: inherit; }
 .court { flex: 1; min-width: 8.5rem; padding: var(--gap-1) var(--gap-3); border: 1px solid var(--line); border-radius: var(--corner); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--gap-2); }
 .court-row { grid-column: 1 / -1; }
 .court-turn { border-color: var(--sand); background: var(--night-raised); }
+/* Words for a screen reader only. */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Who passed is dim until a card is played again. */
+.court { transition: opacity var(--slide); }
+.court-passed { opacity: 0.5; }
+/* A follower that arrives: its number shows it. */
+.court-new { animation: court-new var(--slide) var(--summon) ease backwards; }
+@keyframes court-new { 50% { transform: scale(1.5); } }
 .court-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .court small { color: var(--pale-dim); font-size: var(--text-xs); }
 .court-row { display: flex; gap: var(--gap-3); align-items: center; white-space: nowrap; }
