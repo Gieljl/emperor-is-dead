@@ -208,7 +208,7 @@ function Lying({ theme, faction, here, nth, fresh }: { theme: Theme; faction: Fa
   /** How it got here: from the supply, or back from the map. */
   const [came] = React.useState(fresh ? "tray-in" : "tray-back");
   React.useLayoutEffect(() => {
-    const [me, supply] = [el.current?.getBoundingClientRect(), document.querySelector(`[data-supply="${faction}"] svg`)?.getBoundingClientRect()];
+    const [me, supply] = [el.current?.getBoundingClientRect(), document.querySelector(`[data-supply-from="${faction}"]`)?.getBoundingClientRect()];
     if (!here || !fresh || !me?.width || !supply?.width) return;
     el.current!.style.setProperty("--dx", `${supply.left + supply.width / 2 - me.left - me.width / 2}px`);
     el.current!.style.setProperty("--dy", `${supply.top + supply.height / 2 - me.top - me.height / 2}px`);

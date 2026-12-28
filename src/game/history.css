@@ -57,7 +57,7 @@
 @media (max-height: 520px) and (min-width: 560px) {
   .table[data-looking] { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 22rem; grid-template-areas: "bar bar" "map side" "map foot"; }
   .table[data-looking] .side { display: flex; border-top: 0; border-left: 1px solid var(--line); overflow: hidden; padding: var(--gap-2); }
-  .table[data-looking] .courts, .table[data-looking] .supply { display: none; }
+  .table[data-looking] .courts { display: none; }
   .table[data-looking] .foot { overflow: visible; }
   .table[data-looking] .story { display: block; flex: 1; max-height: none; }
   .table[data-looking] .prompt { display: none; }

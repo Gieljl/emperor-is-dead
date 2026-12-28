@@ -87,7 +87,7 @@ describe("the game on screen", () => {
     expect($("[data-hand]")).toBeNull();
     expect($("[data-chosen=assemble] .face-text")!.textContent).toBe(DUNE.cards.assemble.text);
     expect(all("[data-tray]").map((t) => t.dataset.tray)).toEqual(["scottish", "welsh", "english"]);
-    const supply = () => all("[data-supply]").map((n) => Number(n.textContent));
+    const supply = () => all("[data-supply]").map((n) => Number(n.dataset.n));
     expect(supply()).toEqual(Object.values(replay(stored())[0].supply).map((n) => n - 1));
     const other = ", or take up another follower from the card";
     expect($("[data-prompt]")!.textContent).toBe(`Choose a region for 1 Fremen${other}.`);

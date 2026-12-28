@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Faction, REGIONS } from "./engine/data";
+import { FACTIONS, Faction, REGIONS } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
 import { GROUND, LANDING, NIGHT, PALE, PIECE, groundMarkup, regionPath } from "./map/draw";
@@ -10,9 +10,11 @@ import { Pick, samePick } from "./play/picks";
 import { Theme } from "./themes/theme";
 
 /** Beside the map, left and right, lie the cards of the power struggles: this much room for them. */
-const BESIDE = 130;
+const BESIDE = 175;
+/** Above the map lies the supply: this much room for it. */
+const ABOVE = 180;
 /** The width of the whole board, map and cards, to its height. */
-export const BOARD_ASPECT = (ARRAKIS.size[0] + 2 * BESIDE) / ARRAKIS.size[1];
+export const BOARD_ASPECT = (ARRAKIS.size[0] + 2 * BESIDE) / (ARRAKIS.size[1] + ABOVE);
 /** A decided region's disc lies this far under its name. */
 const UNDER = 76;
 
@@ -28,10 +30,12 @@ interface Props {
   seat: number;
   /** A step of the card in hand was taken back: its pieces go back where they came from. */
   back?: boolean;
+  /** How many followers of a faction lie in the supply. */
+  supply: (f: Faction) => number;
 }
 
 /** The map with everything on it. A dashed edge can be chosen, a solid one is chosen. */
-export function Board({ theme, state, choices, chosen, onPick, seat, back }: Props) {
+export function Board({ theme, state, choices, chosen, onPick, seat, back, supply }: Props) {
   const [w, h] = ARRAKIS.size;
   // The land is a large drawing that never changes: React leaves it alone.
   const ground = React.useMemo(() => ({ __html: groundMarkup() }), []);
@@ -71,8 +75,9 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
     setScene(shown);
   }
   return (
-    <svg className="board" ref={svg} viewBox={`${-BESIDE} 0 ${w + 2 * BESIDE} ${h}`} role="img" aria-label="The map of Arrakis">
+    <svg className="board" ref={svg} viewBox={`${-BESIDE} ${-ABOVE} ${w + 2 * BESIDE} ${h + ABOVE}`} role="img" aria-label="The map of Arrakis">
       <g dangerouslySetInnerHTML={ground} />
+      <SupplyTray theme={theme} count={supply} />
       {now && <path d={regionPath(now)} className="edge-now" />}
       {REGIONS.map((r) => {
         const pick: Pick = { k: "region", region: r };
@@ -130,12 +135,12 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
         const result = state.regions[r].result;
         const open = can(pick);
         const x = i < 4 ? -BESIDE / 2 : w + BESIDE / 2;
-        const y = 140 + (i % 4) * 270;
+        const y = 120 + (i % 4) * 268;
         const words = theme.regions[r].split(" ");
         const lines = words.length > 2 ? [words.slice(0, -1).join(" "), words.at(-1)!] : words;
         const said = `Struggle ${i + 1}: ${theme.regions[r]}${result ? `, ${result === "unstable" ? "unstable" : theme.factions[result].name}` : ""}${state.negotiated.includes(r) ? ", marked" : ""}`;
         return (
-          <g key={r} transform={`translate(${x} ${y})`} className={open ? "round round-choice" : "round"} data-order={r} data-at={i + 1} aria-label={said} {...(open ? press(pick) : {})}>
+          <g key={r} transform={`translate(${x} ${y}) scale(1.2)`} className={open ? "round round-choice" : "round"} data-order={r} data-at={i + 1} aria-label={said} {...(open ? press(pick) : {})}>
             <title>{said}</title>
             <circle r="50" cx="3" cy="5" fill="#0b1014" fillOpacity=".45" />
             <circle r="50" fill={GROUND[r].light} stroke={PALE} strokeWidth="5" opacity={result ? 0.45 : 1} />
@@ -161,6 +166,47 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
         );
       })}
     </svg>
+  );
+}
+
+/** In the supply the followers of a faction lie in rows of nine, a second row once the first is full. */
+const ROW = 9;
+const LIE = 35;
+
+/**
+ * The supply: a tray above the map with the followers no region and no court has, each faction in its own part.
+ * Those a card places are taken from here, the last one first.
+ */
+function SupplyTray({ theme, count }: { theme: Theme; count: (f: Faction) => number }) {
+  const [w] = ARRAKIS.size;
+  const [top, high] = [-ABOVE + 44, 108];
+  const part = w / FACTIONS.length;
+  return (
+    <g aria-label="The supply" data-supply-tray>
+      <text x="6" y={top - 12} className="tray-name">
+        Supply
+      </text>
+      <rect x="3" y={top + 5} width={w} height={high} rx="16" fill="#0b1014" fillOpacity=".45" />
+      <rect y={top} width={w} height={high} rx="16" fill="#212e3a" stroke={PALE} strokeWidth="2.4" />
+      {FACTIONS.map((f, i) => {
+        const n = Math.max(0, count(f));
+        const rows = Math.max(1, Math.ceil(n / ROW));
+        /** Where the kth follower lies: the rows stand in the middle of the tray. */
+        const place = (k: number) => [part * i + (part - (ROW - 1) * LIE) / 2 + (k % ROW) * LIE, top + high / 2 + (Math.floor(k / ROW) - (rows - 1) / 2) * 44];
+        return (
+          <g key={f} role="img" aria-label={`${n} ${theme.factions[f].name}`} data-supply={f} data-n={n}>
+            {i > 0 && <path d={`M${part * i} ${top + 16}V${top + high - 16}`} stroke={PALE} strokeWidth="2" opacity=".25" />}
+            {Array.from({ length: n }, (_, k) => (
+              <g key={k} transform={`translate(${place(k).join(" ")})`}>
+                <Block theme={theme} faction={f} />
+              </g>
+            ))}
+            {/* Where the last one was taken from: a follower on its way to a card starts here. */}
+            <circle cx={place(n % (2 * ROW))[0]} cy={place(n % (2 * ROW))[1]} r="18" fill="none" data-supply-from={f} />
+          </g>
+        );
+      })}
+    </g>
   );
 }
 

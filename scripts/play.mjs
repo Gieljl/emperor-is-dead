@@ -193,7 +193,7 @@ async function cards(browser, screen) {
     await page.locator("[data-back]").click();
   }
   // Assemble: the followers come from the supply, and the last of them goes to the map first.
-  const supply = () => page.locator("[data-supply]").evaluateAll((list) => list.map((n) => Number(n.textContent)));
+  const supply = () => page.locator("[data-supply]").evaluateAll((list) => list.map((n) => Number(n.dataset.n)));
   const before = await supply();
   await page.locator("[data-hand] [data-card=assemble]").first().click({ position: { x: 12, y: 60 } });
   if (shots) await page.waitForTimeout(520), await shot("followers-on-their-way");

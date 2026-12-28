@@ -161,7 +161,10 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
 
       <div className="map">
         <ZoomPan aspect={BOARD_ASPECT}>
-          <Board theme={theme} state={shown} choices={choices} chosen={chosen} onPick={onPick} seat={sel || looking ? seat : (saved.moves.at(-1)?.seat ?? seat)} back={sel?.undone} />
+          <Board theme={theme} state={shown} choices={choices} chosen={chosen} onPick={onPick} seat={sel || looking ? seat : (saved.moves.at(-1)?.seat ?? seat)} back={sel?.undone}
+            // The followers that lie on the card in hand have left the supply.
+            supply={(f) => shown.supply[f] - (lying.includes(f) ? putTogether(live, sel!.card, f) : 0)}
+          />
         </ZoomPan>
       </div>
 
@@ -260,7 +263,6 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
       <section className="side">
         <div className="mine">
           <Courts theme={theme} state={shown} names={names} seats={[me]} turn={live.result ? -1 : seat} />
-          <Supply theme={theme} count={(f) => shown.supply[f] - (lying.includes(f) ? putTogether(live, sel!.card, f) : 0)} />
         </div>
         {looking && <Log theme={theme} names={names} story={story} at={back} onGo={setBack} last={live} />}
       </section>
@@ -361,22 +363,6 @@ function Courts({ theme, state, names, seats, turn }: { theme: Theme; state: Gam
         </li>
       ))}
     </ul>
-  );
-}
-
-/** The supply: the followers no region and no court has. Those a card places come from here. */
-function Supply({ theme, count }: { theme: Theme; count: (f: Faction) => number }) {
-  return (
-    <div className="supply" aria-label="The supply" data-supply-box>
-      <small>Supply</small>
-      <span className="court-row">
-        {FACTIONS.map((f) => (
-          <span key={f} className="court-n" aria-label={`${count(f)} ${theme.factions[f].name}`} data-supply={f}>
-            <PieceIcon theme={theme} faction={f} /> {count(f)}
-          </span>
-        ))}
-      </span>
-    </div>
   );
 }
 
