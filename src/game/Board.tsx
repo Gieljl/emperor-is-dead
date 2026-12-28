@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FACTIONS, Faction, REGIONS, RegionId } from "./engine/data";
+import { FACTIONS, Faction, HOME, REGIONS, RegionId } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
 import { GROUND, LANDING, NIGHT, PALE, PIECE, STORE, groundMarkup, inStore, regionPath } from "./map/draw";
@@ -172,6 +172,18 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back, suppl
         ))}
       </defs>
       <SupplyTray theme={theme} count={supply} />
+      {/* A home has a line round it in the colour of its faction's pieces, with a pale edge as they have. */}
+      {FACTIONS.map((f) => (
+        <g key={f} className="edge-home" data-home={HOME[f]} clipPath={`url(#within-${HOME[f]})`}>
+          {/* It lies inside the region's own edge, as the band of a choice does, so it goes dark with its land. Only the inner half of each line is seen. */}
+          <path d={regionPath(HOME[f])} stroke={PALE} strokeWidth="36" />
+          <path d={regionPath(HOME[f])} stroke={theme.factions[f].color} strokeWidth="29" />
+          <path d={regionPath(HOME[f])} stroke={PALE} strokeWidth="14" />
+          <path d={regionPath(HOME[f])} stroke={NIGHT} strokeWidth="8" />
+        </g>
+      ))}
+      {/* The struggle that is now: a heavy pale line on a dark one, and its land lit. A home has a line in its faction's colour. */}
+      {now && <path d={regionPath(now)} className="edge-now-under" />}
       {now && <path d={regionPath(now)} className="edge-now" />}
       {/* While a region is near, a tap beside it puts the whole map back. */}
       {near !== null && <rect x={-BESIDE} y={-ABOVE} width={w + 2 * BESIDE} height={h + ABOVE + BELOW} className="away" data-away onClick={release} />}
