@@ -147,6 +147,8 @@ const open = async () => {
   box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
   await act(async () => root.render(<Game theme={DUNE} />));
+  // From the homepage to where games start, unless the address opened a game.
+  if ($("[data-play]")) await click($("[data-play]"));
   return () => act(() => root.unmount());
 };
 const type = (el: HTMLElement | null, value: string) =>
@@ -178,6 +180,7 @@ async function hostAndJoin(seat = 0) {
 describe("online on screen", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     matches.clear();
     made = 0;
     sockets = [];
@@ -205,7 +208,7 @@ describe("online on screen", () => {
   it("gives the host a link to send, and the table once the friend joins", async () => {
     const close = await open();
     await click($("[data-online]"));
-    expect($("[data-lobby]")).not.toBeNull();
+    expect($("[data-camp]")).not.toBeNull();
     type($("[data-name]"), "Giel");
     await click($("[data-invite]"));
     expect($("[data-waiting]")).not.toBeNull();
@@ -227,7 +230,7 @@ describe("online on screen", () => {
     await click($("[data-online]"));
     await click($("[data-invite]"));
     await click($("[data-withdraw]"));
-    expect($("[data-lobby]")).not.toBeNull();
+    expect($("[data-camp]")).not.toBeNull();
     expect(games()).toEqual([]);
     expect(matches.size).toBe(0);
     close();
@@ -303,7 +306,7 @@ describe("online on screen", () => {
     expect($("[data-end] h2")!.textContent).toBe("Sanne wins");
     expect($("[data-end] p")!.textContent).toBe("Giel resigned.");
     await click($("[data-end] [data-leave]"));
-    expect($("[data-lobby]")).not.toBeNull();
+    expect($("[data-camp]")).not.toBeNull();
     expect($("[data-game]")!.textContent).toContain("You lost");
     close();
   });
@@ -316,11 +319,11 @@ describe("online on screen", () => {
     for (const g of old) matches.set(g.id, { ...structuredClone(matches.get(id)!), id: g.id });
     localStorage.setItem(LIST_KEY, JSON.stringify([...games(), ...old]));
     close();
-    // A game that goes on stands above them, under its own heading.
+    // A game that goes on stands above them.
     const going = make({ clock: "async", players: 2, name: "Giel" }, now);
     localStorage.setItem(LIST_KEY, JSON.stringify([...games(), { id: going.id, token: going.token, seat: 0, clock: "async", createdAt: now }]));
     const again = await open();
-    expect(all("[data-games] [data-game]")).toHaveLength(1);
+    expect(all("[data-game]")).toHaveLength(6);
     expect($("[data-played] h2")!.textContent).toBe("Played");
     expect(all("[data-played] [data-game]")).toHaveLength(5);
     expect($("[data-played] [data-game]")!.textContent).toContain("You won");
@@ -330,7 +333,7 @@ describe("online on screen", () => {
     expect(all("[data-played] [data-game]")).toHaveLength(6);
     expect(games().some((g) => g.id === id)).toBe(false);
     // A game that goes on cannot be taken off the list.
-    expect($("[data-games] [data-forget]")).toBeNull();
+    expect(all("[data-forget]")).toHaveLength(6);
     again();
   });
 
@@ -369,7 +372,7 @@ describe("online on screen", () => {
     expect(prompt()).toBe("Your turn: play a card or pass.");
     await click($("[data-menu]"));
     await click($("[data-leave]"));
-    expect($("[data-lobby]")).not.toBeNull();
+    expect($("[data-camp]")).not.toBeNull();
     again();
   });
 
@@ -425,6 +428,7 @@ describe("online on screen", () => {
 describe("online for more than a link and two", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     matches.clear();
     made = 0;
     sockets = [];
@@ -580,6 +584,7 @@ describe("online for more than a link and two", () => {
     close();
     // The other device: nothing of the game on it yet.
     localStorage.clear();
+    sessionStorage.clear();
     history.replaceState(null, "", `/${link.search}`);
     const other = await open();
     expect(location.search).toBe("");
@@ -589,6 +594,7 @@ describe("online for more than a link and two", () => {
     other();
     // The link does not work again.
     localStorage.clear();
+    sessionStorage.clear();
     history.replaceState(null, "", `/${link.search}`);
     const third = await open();
     expect($("[data-take] [role=alert]")!.textContent).toContain("has been used");

@@ -1,18 +1,12 @@
 import * as React from "react";
 import type { Move } from "./engine/engine";
 import { Modal } from "./Modal";
-import { Sign } from "./pieces";
 import {
   CLOCKS,
-  Clock,
   InvitePreview,
   MatchView,
   OnlineEntry,
   OpenGame,
-  PushState,
-  createGame,
-  disablePush,
-  enablePush,
   forgetGame,
   handoverLink,
   inviteLink,
@@ -25,7 +19,6 @@ import {
   openGames,
   playerName,
   previewInvite,
-  pushState,
   refreshGames,
   rematch,
   sendChat,
@@ -38,6 +31,7 @@ import {
   watchGame,
   withdrawGame,
 } from "./online";
+import { Sign } from "./pieces";
 import { Theme } from "./themes/theme";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -78,6 +72,7 @@ function GameRows({ games, onOpen, onForget }: { games: OnlineEntry[]; onOpen: (
       {games.map((entry) => (
         <li key={entry.id}>
           <button className={entry.myTurn || unread(entry) || entry.rematch ? "game game-turn" : "game"} onClick={() => (entry.gone ? onForget(entry) : onOpen(entry))} data-game={entry.id}>
+            <Sign name="online" />
             <strong>{entry.status === "waiting" || !entry.names ? `A game for ${WORDS[entry.names?.length ?? 2]}` : `Against ${foes(entry)}`}</strong>
             <span>{standing(entry)}</span>
             <small>{entry.gone ? "Remove" : CLOCKS[entry.clock].name}</small>
@@ -94,24 +89,19 @@ function GameRows({ games, onOpen, onForget }: { games: OnlineEntry[]; onOpen: (
 }
 
 /**
- * This device's online games: the ones that go on under `title`, those that
- * wait for you first. The played ones have a heading of their own under it:
- * the last few, each with a cross to take it off the list.
+ * This device's online games: the ones that go on, those that wait for you
+ * first. The played ones have a heading of their own under them: the last
+ * few, each with a cross to take it off the list.
  */
-export function GameList({ title, games, onOpen, onForget }: { title: string; games: OnlineEntry[]; onOpen: (entry: OnlineEntry) => void; onForget: (entry: OnlineEntry) => void }) {
+export function GameList({ games, onOpen, onForget }: { games: OnlineEntry[]; onOpen: (entry: OnlineEntry) => void; onForget: (entry: OnlineEntry) => void }) {
   const [all, setAll] = React.useState(false);
   const live = games.filter((g) => !played(g));
   const done = games.filter(played);
   return (
     <>
-      {live.length > 0 && (
-        <section className="setup-form" data-games>
-          <h2>{title}</h2>
-          <GameRows games={live} onOpen={onOpen} onForget={onForget} />
-        </section>
-      )}
+      {live.length > 0 && <GameRows games={live} onOpen={onOpen} onForget={onForget} />}
       {done.length > 0 && (
-        <section className="setup-form" data-played>
+        <section className="played" data-played>
           <h2>Played</h2>
           <GameRows games={all ? done : done.slice(0, PLAYED_SHOWN)} onOpen={onOpen} onForget={onForget} />
           {done.length > PLAYED_SHOWN && !all && (
@@ -141,7 +131,7 @@ export function useGames(): [OnlineEntry[], (entry: OnlineEntry) => void] {
   return [games, (entry) => (forgetGame(entry.id), setGames(listGames()))];
 }
 
-function NameField({ name, onChange }: { name: string; onChange: (name: string) => void }) {
+export function NameField({ name, onChange }: { name: string; onChange: (name: string) => void }) {
   return (
     <label className="field">
       <span>Your name</span>
@@ -151,7 +141,7 @@ function NameField({ name, onChange }: { name: string; onChange: (name: string) 
 }
 
 /** A choice out of a few, with a line under the chosen one. */
-function Choice<T extends string | number>({ label, options, value, onChange, name }: { label: string; options: [T, string][]; value: T; onChange: (v: T) => void; name: string }) {
+export function Choice<T extends string | number>({ label, options, value, onChange, name }: { label: string; options: [T, string][]; value: T; onChange: (v: T) => void; name: string }) {
   return (
     <div className="seg" role="radiogroup" aria-label={label}>
       {options.map(([v, text]) => (
@@ -164,9 +154,10 @@ function Choice<T extends string | number>({ label, options, value, onChange, na
 }
 
 /** The waiting room: games anyone can join, looked up again every few seconds while it is on screen. */
-function useOpenGames(): OpenGame[] | null {
+export function useOpenGames(looking = true): OpenGame[] | null {
   const [open, setOpen] = React.useState<OpenGame[] | null>(null);
   React.useEffect(() => {
+    if (!looking) return;
     let on = true;
     const look = () => document.visibilityState === "visible" && openGames().then((list) => on && setOpen(list), () => undefined);
     look();
@@ -177,116 +168,8 @@ function useOpenGames(): OpenGame[] | null {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", look);
     };
-  }, []);
+  }, [looking]);
   return open;
-}
-
-const PUSH_TEXT: Record<Exclude<PushState, "unsupported">, string> = {
-  on: "This device tells you when it is your turn.",
-  off: "This device can tell you when it is your turn.",
-  install: "An iPhone can tell you when it is your turn once the game is on its Home Screen.",
-  denied: "The browser blocks notifications for this site: allow them in its settings first.",
-};
-
-/** Notifications for this device, on or off. */
-function Notify() {
-  const [state, setState] = React.useState(pushState);
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  if (state === "unsupported") return null;
-  const turn = (on: boolean) => {
-    setBusy(true);
-    setError(null);
-    (on ? enablePush() : disablePush()).catch((e) => setError(message(e))).finally(() => (setState(pushState()), setBusy(false)));
-  };
-  return (
-    <section className="setup-form" data-notify={state}>
-      <h2>Notifications</h2>
-      <p className="note">{error ?? PUSH_TEXT[state]}</p>
-      {(state === "on" || state === "off") && (
-        <button className="btn" onClick={() => turn(state === "off")} disabled={busy} data-notify-turn>
-          {state === "on" ? "Turn notifications off" : "Turn notifications on"}
-        </button>
-      )}
-    </section>
-  );
-}
-
-/** Online: your games, the waiting room, and a new game. */
-export function Lobby({ onOpen, onJoin, onBack }: { onOpen: (entry: OnlineEntry) => void; onJoin: (id: string, invite: string) => void; onBack: () => void }) {
-  const [games, forget] = useGames();
-  const open = useOpenGames();
-  const [name, setName] = React.useState(playerName);
-  const [players, setPlayers] = React.useState(2);
-  const [clock, setClock] = React.useState<Clock>("async");
-  const [who, setWho] = React.useState<"link" | "anyone">("link");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const start = () => {
-    setBusy(true);
-    setError(null);
-    storePlayerName(name);
-    createGame({ clock, players, open: who === "anyone", name }).then(onOpen, (e) => (setError(message(e)), setBusy(false)));
-  };
-  // A game of this device is opened, not joined again.
-  const mine = new Set(games.map((g) => g.id));
-  const others = (open ?? []).filter((g) => !mine.has(g.id));
-  return (
-    <main className="setup" data-lobby>
-      <h1>Play online</h1>
-      <GameList title="Your games" games={games} onOpen={onOpen} onForget={forget} />
-      <section className="setup-form" data-open-games>
-        <h2>Waiting room</h2>
-        {others.length > 0 ? (
-          <ul className="games">
-            {others.map((g) => (
-              <li key={g.id}>
-                <button className="game" onClick={() => onJoin(g.id, g.invite)} data-open-game={g.id}>
-                  <strong>{listed(g.names)}</strong>
-                  <span>
-                    {g.taken} of {g.players} players
-                  </span>
-                  <small>{CLOCKS[g.clock].name}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="note">{open ? "Nobody waits for players now." : "Looking who waits for players."}</p>
-        )}
-      </section>
-      <section className="setup-form">
-        <h2>A new game</h2>
-        <NameField name={name} onChange={setName} />
-        <Choice label="Players" name="players" value={players} onChange={setPlayers} options={[2, 3, 4].map((n) => [n, `${n} players`])} />
-        <Choice label="Pace" name="clock" value={clock} onChange={setClock} options={(Object.keys(CLOCKS) as Clock[]).map((c) => [c, CLOCKS[c].name])} />
-        <p className="note">{CLOCKS[clock].text}</p>
-        <Choice
-          label="Who can join"
-          name="who"
-          value={who}
-          onChange={setWho}
-          options={[
-            ["link", "Friends with a link"],
-            ["anyone", "Anyone"],
-          ]}
-        />
-        {who === "anyone" && <p className="note">The game stands in the waiting room until it is full.</p>}
-        {error && (
-          <p className="trouble" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="btn btn-main" onClick={start} disabled={busy} data-invite>
-          {who === "anyone" ? "Open the game" : players > 2 ? "Invite friends" : "Invite a friend"}
-        </button>
-        <button className="btn" onClick={onBack}>
-          Back
-        </button>
-      </section>
-      <Notify />
-    </main>
-  );
 }
 
 /** An invite link or a game from the waiting room was opened: who is in it, at what pace, and a name to join under. */
@@ -315,7 +198,7 @@ export function Join({ theme, id, invite, onOpen, onBack }: { theme: Theme; id: 
   const there = preview ? preview.names.filter((n, i): n is string => preview.taken[i] && !!n) : [];
   const size = WORDS[preview?.names.length ?? 2];
   return (
-    <main className="setup" data-join>
+    <main className="page" data-join>
       <h1>{theme.title}</h1>
       {preview && (
         <>
@@ -378,7 +261,7 @@ export function Invite({ entry, view, onBack, onGone }: { entry: OnlineEntry; vi
   const free = view.taken.filter((t) => !t).length;
   const host = there.length === 0;
   return (
-    <main className="setup" data-waiting>
+    <main className="page" data-waiting>
       <h1>{view.open ? "Waiting for players" : free > 1 ? "Invite friends" : "Invite a friend"}</h1>
       <p data-there>
         {there.length > 0 && `${listed(there.map((i) => nameOf(view.names, i)))} ${there.length > 1 ? "are" : "is"} here. `}

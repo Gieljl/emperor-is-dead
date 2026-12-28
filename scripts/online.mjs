@@ -155,6 +155,7 @@ async function play(browser, table) {
   for (const screen of table.guests) guests.push(await device(browser, screen, errors));
   const players = guests.length + 1;
   await host.goto(url);
+  await host.locator("[data-play]").click();
   await host.locator("[data-online]").click();
   await host.locator("[data-name]").fill("Giel");
   await host.locator(`[data-players="${players}"]`).click();
@@ -173,6 +174,7 @@ async function play(browser, table) {
     if (table.open) {
       // No link: the game is found in the waiting room.
       await guest.goto(url);
+      await guest.locator("[data-play]").click();
       await guest.locator("[data-online]").click();
       await guest.locator(`[data-open-game="${id}"]`).waitFor();
       await guest.fits("the waiting room");
@@ -212,6 +214,9 @@ async function play(browser, table) {
       moved = true;
       const guest = pages[1];
       await guest.goto(url);
+      // The page opens where it was left, or on the homepage with the way on.
+      await guest.locator("[data-game], [data-continue]").first().waitFor();
+      if (await guest.locator("[data-continue]").count()) await guest.locator("[data-continue]").click();
       await guest.locator("[data-game]").waitFor();
       await guest.shot("7-your-games");
       await guest.locator("[data-game]").click();
@@ -236,7 +241,7 @@ async function play(browser, table) {
     await host.locator("[data-waiting] .btn", { hasText: "Back" }).click();
   } else await host.locator("[data-end] [data-leave]").click();
   // The game that was played stands under Played, and is taken off the list with its cross.
-  await host.locator("[data-lobby] [data-played] [data-game]").waitFor();
+  await host.locator("[data-camp] [data-played] [data-game]").waitFor();
   await host.fits("your games");
   await host.shot("9-your-games");
   await host.locator("[data-played] [data-forget]").click();
