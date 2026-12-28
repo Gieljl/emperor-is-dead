@@ -114,7 +114,7 @@ function Scene({ theme, card }: { theme: Theme; card: CardId }) {
 }
 
 /** The picture of a card: its ground, and on it what the card does. `bare` leaves the pieces out. */
-export function Picture({ theme, card, bare }: { theme: Theme; card: CardId; bare?: boolean }) {
+function Picture({ theme, card, bare }: { theme: Theme; card: CardId; bare?: boolean }) {
   return (
     <svg viewBox={`${BOX[0]} ${BOX[1]} ${BOX[2] - BOX[0]} ${BOX[3] - BOX[1]}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <Ground card={card} />

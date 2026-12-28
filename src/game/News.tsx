@@ -1,14 +1,13 @@
 import * as React from "react";
-import { Picture } from "./Cards";
 import { Faction, RegionId } from "./engine/data";
 import { Effect, GameEvent } from "./engine/engine";
 import { PieceIcon, ResultDisc } from "./pieces";
 import { struggleText } from "./text";
 import { Theme } from "./themes/theme";
 
-// What the last move did, told with the signs of the game: the card that was played, the pieces
-// that moved. Each sign stands for a word, which is still there to be read aloud (text.ts has
-// the same sentences in words only).
+// What the last move did, told with the signs of the game: the pieces that moved. A card is
+// named, without a picture (the owner's choice, 28 December 2026). Each sign stands for a word,
+// which is still there to be read aloud (text.ts has the same sentences in words only).
 
 const a = (word: string) => (/^[aeiou]/i.test(word) ? `an ${word}` : `a ${word}`);
 
@@ -61,11 +60,7 @@ export function News({ theme, names, events }: { theme: Theme; names: string[]; 
       case "play":
         return (
           <>
-            {names[e.seat]} plays{" "}
-            <span className="news-card">
-              <Picture theme={theme} card={e.card} />
-            </span>
-            {theme.cards[e.card].name}: {did(e.effect)}.
+            {names[e.seat]} plays {theme.cards[e.card].name}: {did(e.effect)}.
           </>
         );
       case "summon":
