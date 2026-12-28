@@ -17,7 +17,7 @@ const late = newGame(2, 11);
   late.struggle++;
 });
 
-const font = readFileSync("node_modules/@fontsource/federo/files/federo-latin-400-normal.woff2").toString("base64");
+const font = readFileSync("node_modules/@fontsource/josefin-sans/files/josefin-sans-latin-600-normal.woff2").toString("base64");
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 mkdirSync("map", { recursive: true });
 const shots = [["empty", undefined, 1000, 2], ["start", start, 1000, 2], ["late", late, 1000, 2], ["phone", start, 360, 3]];
@@ -26,8 +26,8 @@ await Promise.all(
     const svg = drawBoard(DUNE, state);
     writeFileSync(`map/${name}.svg`, svg);
     const page = await browser.newPage({ viewport: { width, height: Math.round(width * 1.28) }, deviceScaleFactor: scale });
-    await page.setContent(`<style>@font-face{font-family:Federo;src:url(data:font/woff2;base64,${font})}body{margin:0}svg{display:block;width:100%}</style>${svg}`);
-    await page.evaluate(() => document.fonts.load("20px Federo"));
+    await page.setContent(`<style>@font-face{font-family:"Josefin Sans";font-weight:600;src:url(data:font/woff2;base64,${font})}body{margin:0}svg{display:block;width:100%}</style>${svg}`);
+    await page.evaluate(() => document.fonts.load('600 20px "Josefin Sans"'));
     await page.screenshot({ path: `map/${name}.png` });
   }),
 );

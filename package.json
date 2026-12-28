@@ -19,6 +19,6 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
-    "@fontsource/federo": "^6.0.0"
+    "@fontsource/josefin-sans": "^6.0.1"
   }
 }

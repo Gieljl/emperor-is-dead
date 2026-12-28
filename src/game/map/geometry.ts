@@ -14,6 +14,8 @@ export interface Plan {
   lines: Record<string, { from: string; to: string; via?: Point[]; coast?: boolean }>;
   /** The lines round each region in order; "-" in front of one goes along it backwards. */
   regions: Record<RegionId, string[]>;
+  /** The outer edge all the way round. */
+  coast: string[];
   /** Where the name of each region goes, and its followers: the disc takes their place. */
   spots: Record<RegionId, { name: Point; followers: Point }>;
 }
@@ -32,7 +34,7 @@ export function linesOf(plan: Plan): Record<string, Point[]> {
     Object.entries(plan.lines).map(([name, { from, to, via = [], coast }], i) => {
       const rng = makeRng(97 + i * 31);
       const stops = [plan.corners[from], ...via, plan.corners[to]];
-      const points = stops.slice(1).flatMap((p, j) => ragged(stops[j], p, coast ? 0.42 : 0.24, rng));
+      const points = stops.slice(1).flatMap((p, j) => ragged(stops[j], p, coast ? 0.26 : 0.2, rng));
       return [name, [...points, plan.corners[to]]];
     }),
   );

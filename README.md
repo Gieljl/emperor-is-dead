@@ -39,4 +39,4 @@ The rules use their own ids for the regions and factions (`moray`, `scottish`). 
 
 The Fremen are `scottish`, the Harkonnen `welsh` and the Atreides `english`. An invasion comes from the Great Houses.
 
-The map (`src/game/map/`) is drawn in code from a plan of corners and lines. A test checks that it has exactly the borders of the rules. `yarn map` draws it into `map/`, empty and with pieces.
+The map (`src/game/map/`) is drawn in code, contour lines and all, from a plan of corners and lines, so it stays sharp at any zoom. A test checks that it has exactly the borders of the rules. `yarn map` draws it into `map/`, empty and with pieces.

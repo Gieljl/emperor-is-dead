@@ -2,10 +2,10 @@
 # yarn lockfile v1
 
 
-"@fontsource/federo@^6.0.0":
-  version "6.0.0"
-  resolved "https://registry.yarnpkg.com/@fontsource/federo/-/federo-6.0.0.tgz#aef09a42c09554bf5de1bbdc568620733005fcc6"
-  integrity sha512-B2fMGLYyQOuQrzJRO/QYXtFmcl+LXFI7Pq8jUN1dJiCkJ1HHDiLAZN38mjtd2QTb0R44bYKL034upGUP+Sq/ag==
+"@fontsource/josefin-sans@^6.0.1":
+  version "6.0.1"
+  resolved "https://registry.yarnpkg.com/@fontsource/josefin-sans/-/josefin-sans-6.0.1.tgz#7aef45d191e3c9330bef9bd95efbca0b203ca4c7"
+  integrity sha512-7km9gZoxkmkcarcFWgeKxNSP/E6SA1oACS6sG4zAL3WyXkj4/JE9i8iS8VMBmZ6HOxHVoKRm97oijZUkQmyd6Q==
 
 "@jridgewell/resolve-uri@^3.1.0":
   version "3.1.3"
