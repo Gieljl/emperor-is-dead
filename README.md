@@ -22,7 +22,7 @@ yarn shots          # screenshots of the trial version on phones and a computer
 
 Every follower is a wooden piece with a place of its own in its region (`map/places.ts`, `play/scene.ts`): it stays where it lies, comes from the card that is played and goes to the court of whoever summons it.
 
-A card is played one tap at a time (`src/game/play/picks.ts`): the screen only offers what leads to a move the rules have. A game is kept on the device as its start and its moves (`saved.ts`), so History can show every position: a timeline to drag through, and a log of every move under its power struggle (`History.tsx`, `play/story.ts`).
+A card is played one tap at a time (`src/game/play/picks.ts`): the screen only offers what leads to a move the rules have. A game is kept on the device as its start and its moves (`saved.ts`), so History can show every position. A button on the map opens it: the map shows a moment of the game, with the move between two arrows under it. Two more buttons on the map turn on a timeline to drag through and a log of every move under its power struggle (`History.tsx`, `play/story.ts`).
 
 ## Online
 

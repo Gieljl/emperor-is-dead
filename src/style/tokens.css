@@ -74,7 +74,14 @@
   --layer-notice: 30;
   --layer-over: 1;
 
-  /* The timeline of History: the height of its bar and of a player's row. */
-  --tl-bar: 22px;
-  --tl-row: 16px;
+  /* The timeline of History: the height of its bar and of a player's row, and the bar up to the moment on the map. */
+  --tl-bar: 20px;
+  --tl-row: 20px;
+  --tl-done: #6b563c;
+  /* History: the band that says so, a button on the map with its name under the sign, and the card of a move in the log. */
+  --band-h: 2.25rem;
+  --tool-w: 60px;
+  --told-w: 40px;
+  --told-h: 30px;
+  --log-w: 24rem;
 }

@@ -209,41 +209,63 @@ describe("the game on screen", () => {
     click($("[data-pass-yes]"));
     click($("[data-struggle-ok]"));
     click($("[data-pass]"));
-    click($("[data-menu]"));
-    click(all(".menu button").find((b) => b.textContent === "History"));
-    // The latest move is on the map, and marked in the log and on the timeline.
-    expect($("[data-prompt]")!.textContent).toBe("Looking back: move 3 of 3.");
-    expect(all("[data-told]")).toHaveLength(3);
-    expect(all("[data-log] h3").map((h) => h.textContent)).toEqual([expect.stringMatching(/^Struggle 1: /), expect.stringMatching(/^Struggle 2: /)]);
-    expect($("[aria-current=step]")!.getAttribute("data-told")).toBe("3");
+    // History is a button on the map. Nothing but the move between two arrows stands under the map at first.
+    expect(localStorage.getItem("emperor:look-back")).toBeNull();
+    click($("[data-history]"));
+    expect($("[data-band]")!.textContent).toBe(" History move 3 of 3");
+    expect($("[data-history]")).toBeNull();
+    expect($("[data-hand]")).toBeNull();
+    expect($("[data-now]")!.textContent).toMatch(/ passes$/);
+    expect($("[data-timeline]")).toBeNull();
+    expect($("[data-log]")).toBeNull();
+    expect($("[data-later]")!.hasAttribute("disabled")).toBe(true);
+    click($("[data-earlier]"));
+    expect($("[data-prompt]")!.textContent).toBe("move 2 of 3");
+    // The timeline is turned on with its button on the map, and stands under the move.
+    click($("[data-timeline-button]"));
+    expect($("[data-timeline-button]")!.getAttribute("aria-pressed")).toBe("true");
+    expect($("[data-now]")).not.toBeNull();
     expect(all(".tl-mark")).toHaveLength(3);
     expect(all(".tl-part")).toHaveLength(2);
-    expect($("[role=slider]")!.getAttribute("aria-valuetext")).toBe("Struggle 2, move 3 of 3");
-    expect($("[data-later]")!.hasAttribute("disabled")).toBe(true);
-    expect($("[data-hand]")).toBeNull();
+    expect($("[role=slider]")!.getAttribute("aria-valuetext")).toBe("Struggle 1, move 2 of 3");
+    // With the log too, the timeline stands between the arrows: the log marks the move.
+    click($("[data-log-button]"));
+    expect($("[data-now]")).toBeNull();
+    expect($("[data-timeline]")).not.toBeNull();
+    expect(all("[data-told]")).toHaveLength(3);
+    expect(all("[data-log] h3").map((h) => h.textContent)).toEqual([expect.stringMatching(/^Struggle 1 /), expect.stringMatching(/^Struggle 2 /)]);
+    expect($("[aria-current=step]")!.getAttribute("data-told")).toBe("2");
+    expect($("[data-told='2']")!.parentElement!.textContent).toMatch(/unstable|take/);
     // A tap on a line shows that moment.
     click($("[data-told='1']"));
-    expect($("[data-prompt]")!.textContent).toBe("Looking back: move 1 of 3.");
+    expect($("[data-prompt]")!.textContent).toBe("move 1 of 3");
     expect($("[role=slider]")!.getAttribute("aria-valuenow")).toBe("1");
     click($("[data-earlier]"));
-    expect($("[data-prompt]")!.textContent).toBe("Looking back: the start of the game.");
+    expect($("[data-prompt]")!.textContent).toBe("the start of the game");
     expect($("[data-earlier]")!.hasAttribute("disabled")).toBe(true);
     expect($("[data-here]")).toBeNull();
     // The arrow keys step too.
     act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })));
     act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })));
     expect($("[aria-current=step]")!.getAttribute("data-told")).toBe("2");
-    expect($("[data-told='2']")!.parentElement!.textContent).toMatch(/unstable|take/);
-    // The log can be put away, and stays away the next time.
-    click($("[data-log-button]"));
-    expect($(".table")!.hasAttribute("data-log-open")).toBe(false);
-    click(all("button").find((b) => b.textContent === "Back to the game"));
+    // The log alone needs no arrows: its lines are tapped.
+    click($("[data-timeline-button]"));
+    expect($("[data-look]")).toBeNull();
+    expect($("[data-log]")).not.toBeNull();
+    // The cross on the band goes back to the game, and what was turned on is remembered.
+    click($("[data-leave-history]"));
+    expect($("[data-band]")).toBeNull();
     expect($("[data-log]")).toBeNull();
     expect(all("[data-card]")).toHaveLength(8);
     expect(stored().moves).toHaveLength(3);
     close();
     const again = open();
-    expect($(".table")!.hasAttribute("data-log-open")).toBe(false);
+    click($("[data-history]"));
+    expect($("[data-log]")).not.toBeNull();
+    expect($("[data-timeline]")).toBeNull();
+    // Escape leaves too.
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect($("[data-band]")).toBeNull();
     again();
   });
 

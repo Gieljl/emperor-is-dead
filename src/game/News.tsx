@@ -21,7 +21,8 @@ function listed(parts: React.ReactNode[]): React.ReactNode {
   ));
 }
 
-export function News({ theme, names, events }: { theme: Theme; names: string[]; events: GameEvent[] }) {
+/** How a move is told with this theme's names and pieces: what a card did, and a whole event. */
+function teller(theme: Theme, names: string[]) {
   const r = (x: RegionId) => theme.regions[x];
   /** A follower: its piece, for its name said in `words`. */
   const piece = (f: Faction, words = theme.factions[f].name) => (
@@ -79,6 +80,26 @@ export function News({ theme, names, events }: { theme: Theme; names: string[]; 
         return null;
     }
   };
+  return { did, told, one, r };
+}
+
+/** What a card did, without who played it: the log of History has that beside it. */
+export function Did({ theme, effect, summon }: { theme: Theme; effect?: Effect; summon?: { region: RegionId; faction: Faction } }) {
+  const { did, one, r } = teller(theme, []);
+  return (
+    <>
+      {effect && <small>{did(effect)}</small>}
+      {summon && (
+        <small>
+          {one(summon.faction)} from {r(summon.region)} to the court
+        </small>
+      )}
+    </>
+  );
+}
+
+export function News({ theme, names, events }: { theme: Theme; names: string[]; events: GameEvent[] }) {
+  const { told } = teller(theme, names);
   return (
     <>
       {events.map((e, i) => (
