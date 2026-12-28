@@ -72,9 +72,10 @@ const MOST = 8;
  * The scene after the position changed. A piece that leaves one region while one of its
  * faction arrives in another has moved there. Other new pieces come from `hand()`,
  * other pieces taken from an undecided region go to `court()`, and those of a region
- * that was decided go to `supply()`.
+ * that was decided go to `supply()`. Of pieces that are alike, those of `first` leave
+ * before the others, the first of them first: the pieces a player tapped.
  */
-export function moved(scene: Scene, state: GameState, hand: () => At, court: () => At, supply?: () => At): Scene {
+export function moved(scene: Scene, state: GameState, hand: () => At, court: () => At, supply?: () => At, first: number[] = []): Scene {
   let changes = 0;
   for (const r of REGIONS) for (const f of FACTIONS) changes += Math.abs(wanted(state, r, f) - wanted(scene.state, r, f));
   // A power struggle clears a region: that is a few pieces more, and still a move.
@@ -91,9 +92,11 @@ export function moved(scene: Scene, state: GameState, hand: () => At, court: () 
     for (const f of FACTIONS) {
       const mine = here.filter((p) => p.faction === f).map((p) => ({ ...p, from: undefined }));
       const want = wanted(state, r, f);
-      // The last to come is the first to go.
-      stay.push(...mine.slice(0, want));
-      left.push(...mine.slice(want));
+      // A piece that was tapped goes first; of the others, the last to come is the first to go.
+      const rank = (p: Laid) => (first.includes(p.id) ? first.indexOf(p.id) - first.length : 0);
+      const go = new Set(mine.map((p, i) => [p, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1]).slice(0, Math.max(0, mine.length - want)).map(([p]) => p));
+      stay.push(...mine.filter((p) => !go.has(p)));
+      left.push(...mine.filter((p) => go.has(p)));
       for (let i = mine.length; i < want; i++) born.push({ id: 0, region: r, faction: f, slot: -1, x: 0, y: 0, turn: 0 });
     }
     pieces.push(...stay);
