@@ -45,3 +45,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
 - `yarn shots` takes screenshots of it on phones and a computer. The owner likes to see every change on screen that way, and to try it before it is merged.
 - The skill `trial-version` tells how to give the owner something to try on a phone.
 - Do not write a new test page or screenshot script: extend these.
+
+## Release notes
+
+`src/game/whatsNew.ts`: what a player reads under What's new, once after an update and again from Settings. An entry is for news worth a popup; the text of an entry already merged to main is history. Don't change it; add a new entry instead. Every line has a tag: new, improved, changed or fixed. The names of the theme stay out of it.
