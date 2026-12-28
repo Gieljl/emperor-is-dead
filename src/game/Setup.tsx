@@ -3,6 +3,8 @@ import { AddToHome } from "./AddToHome";
 import { LEVELS, Level } from "./ai/ai";
 import { isStandalone } from "./device";
 import { Modal } from "./Modal";
+import { GameList, useGames } from "./Online";
+import { OnlineEntry, onlineAvailable } from "./online";
 import { Saved } from "./saved";
 import { Theme } from "./themes/theme";
 
@@ -17,7 +19,8 @@ const storedNames = (): string[] => {
 };
 
 /** The start: how many play on this device, and what they are called. */
-export function Setup({ theme, onStart, onRules }: { theme: Theme; onStart: (saved: Saved) => void; onRules: () => void }) {
+export function Setup({ theme, onStart, onRules, onOnline, onOpen }: { theme: Theme; onStart: (saved: Saved) => void; onRules: () => void; onOnline: () => void; onOpen: (entry: OnlineEntry) => void }) {
+  const [games, forget] = useGames();
   const [count, setCount] = React.useState(2);
   const [names, setNames] = React.useState(() => [0, 1, 2, 3].map((i) => storedNames()[i] ?? ""));
   /** Who plays each seat: a person, or the computer at a level. Alone at the start, so against the computer. */
@@ -38,6 +41,12 @@ export function Setup({ theme, onStart, onRules }: { theme: Theme; onStart: (sav
     <main className="setup">
       <h1>{theme.title}</h1>
       <p className="note">{theme.tagline}</p>
+      {games.length > 0 && (
+        <section className="setup-form">
+          <h2>Your online games</h2>
+          <GameList games={games} onOpen={onOpen} onForget={forget} />
+        </section>
+      )}
       <section className="setup-form">
         <h2>A new game</h2>
         <div className="seg" role="radiogroup" aria-label="Players">
@@ -66,6 +75,11 @@ export function Setup({ theme, onStart, onRules }: { theme: Theme; onStart: (sav
         <button className="btn btn-main" onClick={start} data-start>
           Start the game
         </button>
+        {onlineAvailable() && (
+          <button className="btn" onClick={onOnline} data-online>
+            Play online with a friend
+          </button>
+        )}
         <button className="btn" onClick={onRules}>
           How to play
         </button>

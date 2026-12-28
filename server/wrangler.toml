@@ -1,0 +1,28 @@
+# The online server of the game. Deploy with `yarn deploy` (see README.md).
+name = "emperor-is-dead"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+# Served at https://emperor-is-dead.<account>.workers.dev; no preview URLs per version.
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Origins allowed to call the API: the site (its own domain, and GitHub Pages) and local development.
+ALLOWED_ORIGINS = "https://emperorisdead.yasat.nl,https://gieljl.github.io,http://localhost:5173,http://localhost:4173,http://localhost:4179"
+
+# Keeps what the server itself logs (errors) for some days. Not a line for
+# each request: those hold addresses, and links with an invite or a key.
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[[durable_objects.bindings]]
+name = "GAMES"
+class_name = "GameRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom"]

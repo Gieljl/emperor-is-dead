@@ -51,6 +51,8 @@ jobs:
         if: steps.pages.outputs.on
         env:
           BASE_PATH: ${{ steps.configure.outputs.base_path }}/
+          # The address of the online server (server/). Without it the game has no online play.
+          VITE_ONLINE_SERVER: ${{ vars.ONLINE_SERVER_URL }}
       - uses: actions/upload-pages-artifact@v3
         if: steps.pages.outputs.on
         with:

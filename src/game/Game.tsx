@@ -2,12 +2,14 @@ import * as React from "react";
 import { chooseMove } from "./ai/ai";
 import { Board } from "./Board";
 import { CardId, FACTIONS, RegionId } from "./engine/data";
-import { GameState, Move, Summon, afterEffect, applyMove, contested, summonsOf, teamsOf } from "./engine/engine";
+import { GameState, Move, Seat, Summon, afterEffect, applyMove, contested, summonsOf, teamsOf } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
 import { GROUND } from "./map/draw";
 import { Log, LookBack, loadLogOpen, storeLogOpen } from "./History";
 import { Modal } from "./Modal";
 import { NewVersion } from "./NewVersion";
+import { Invite, Join, Lobby, TimeLeft, useOnlineGame } from "./Online";
+import { OnlineEntry, findGame, inviteInAddress, nameOf, tidyInvite } from "./online";
 import { PieceIcon, ResultDisc, Sign } from "./pieces";
 import { Pick, nextPicks, previewOf, samePick, waysOf } from "./play/picks";
 import { storyOf } from "./play/story";
@@ -18,13 +20,39 @@ import { eventText, leaderText, promptText, resultText, struggleText } from "./t
 import { Theme } from "./themes/theme";
 import { ZoomPan } from "./ZoomPan";
 
+/** What is on screen instead of the game on this device: the online games, an invite, or one online game. */
+type Online = null | { at: "lobby" } | { at: "join"; id: string; invite: string } | { at: "game"; entry: OnlineEntry };
+
+/** An invite link was opened: the game it is for, when this device is in it already. */
+const opened = (): Online => {
+  const invite = inviteInAddress(location.search);
+  if (!invite) return null;
+  const mine = findGame(invite.id);
+  return mine ? { at: "game", entry: mine } : { at: "join", ...invite };
+};
+
 export function Game({ theme }: { theme: Theme }) {
   const [saved, setSaved] = React.useState<Saved | null>(loadSaved);
   const [rules, setRules] = React.useState(false);
+  const [online, setOnline] = React.useState<Online>(opened);
   React.useEffect(() => storeSaved(saved), [saved]);
+  React.useEffect(tidyInvite, []);
+  const onRules = () => setRules(true);
+  const lobby = () => setOnline({ at: "lobby" });
+  const open = (entry: OnlineEntry) => setOnline({ at: "game", entry });
   return (
     <>
-      {saved ? <Table theme={theme} saved={saved} onChange={setSaved} onRules={() => setRules(true)} /> : <Setup theme={theme} onStart={setSaved} onRules={() => setRules(true)} />}
+      {online?.at === "game" ? (
+        <OnlineGame key={online.entry.id} theme={theme} entry={online.entry} onLeave={lobby} onRules={onRules} />
+      ) : online?.at === "join" ? (
+        <Join theme={theme} id={online.id} invite={online.invite} onOpen={open} onBack={() => setOnline(null)} />
+      ) : online?.at === "lobby" ? (
+        <Lobby onOpen={open} onBack={() => setOnline(null)} />
+      ) : saved ? (
+        <Table theme={theme} saved={saved} onChange={setSaved} onRules={onRules} onOnline={lobby} />
+      ) : (
+        <Setup theme={theme} onStart={setSaved} onRules={onRules} onOnline={lobby} onOpen={open} />
+      )}
       {rules && <Rulebook theme={theme} onClose={() => setRules(false)} />}
       <NewVersion />
     </>
@@ -43,9 +71,57 @@ interface Sel {
   summon: Summon | null;
 }
 
-type Popup = null | "menu" | "pass" | "struggle" | "leave";
+type Popup = null | "menu" | "pass" | "struggle" | "leave" | "resign";
 
-function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void }) {
+/** A game played through the server: this device plays one seat, and its moves go there. */
+interface OnlineSeat {
+  seat: Seat;
+  /** A move is on its way. */
+  busy: boolean;
+  /** This player passes until someone plays a card or a region is decided. */
+  standing: boolean;
+  deadline: number | null;
+  /** The game ended outside its rules: someone resigned or ran out of time. */
+  ended: null | { by: "resign" | "timeout"; seat: Seat; winners: Seat[] };
+  /** What is wrong with the connection or the last move, to say on screen. */
+  trouble: string | null;
+  send: (move: Move) => void;
+  setStanding: (on: boolean) => void;
+  resign: () => void;
+  leave: () => void;
+}
+
+/** An online game: the invite while it waits for a friend, then the table. */
+function OnlineGame({ theme, entry, onLeave, onRules }: { theme: Theme; entry: OnlineEntry; onLeave: () => void; onRules: () => void }) {
+  const game = useOnlineGame(entry);
+  const view = game.view;
+  const saved = React.useMemo<Saved | null>(() => view && { v: 1, names: view.names.map((_, i) => nameOf(view.names, i)), seed: view.seed, moves: view.moves }, [view]);
+  if (game.gone)
+    return (
+      <main className="setup" data-gone>
+        <h1>This game is gone</h1>
+        <p>{game.gone}</p>
+        <button className="btn btn-main" onClick={onLeave}>
+          Back
+        </button>
+      </main>
+    );
+  if (!view || !saved)
+    return (
+      <main className="setup" data-loading>
+        <p className="note">{game.trouble ?? "Fetching the game."}</p>
+        <button className="btn" onClick={onLeave}>
+          Back
+        </button>
+      </main>
+    );
+  if (view.status === "waiting") return <Invite entry={entry} onBack={onLeave} onGone={onLeave} />;
+  const ended = view.result && view.result.by !== "game" ? { by: view.result.by, seat: view.result.seat!, winners: view.result.winners } : null;
+  const seat: OnlineSeat = { seat: view.seat, busy: game.busy, standing: view.standing, deadline: view.deadline, ended, trouble: game.trouble, send: game.move, setStanding: game.standing, resign: game.resign, leave: onLeave };
+  return <Table theme={theme} saved={saved} onChange={() => undefined} onRules={onRules} online={seat} />;
+}
+
+function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void; onOnline?: () => void; online?: OnlineSeat }) {
   const states = React.useMemo(() => replay(saved), [saved]);
   const live = states.at(-1)!;
   const names = saved.names;
@@ -64,6 +140,9 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
 
   const seat = live.turn;
   const looking = back !== null;
+  /** Online the game can end outside its rules, and only one seat is played here. */
+  const over = !!live.result || !!online?.ended;
+  const mine = !online || online.seat === seat;
   const ways = React.useMemo(() => (sel ? waysOf(live, seat, sel.card) : []), [live, seat, sel?.card]);
   const step = sel ? nextPicks(ways, sel.picks) : null;
   const effect = step?.done ?? null;
@@ -73,13 +152,26 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
     const shown: GameState = looking ? states[back] : move ? applyMove(live, move) : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
 
   const commit = (m: Move) => {
+    if (online) {
+      setSel(null);
+      setPopup(null);
+      return online.send(m);
+    }
     const next = applyMove(live, m);
     onChange({ ...saved, moves: [...saved.moves, m] });
     setSel(null);
     setPopup(next.events.some((e) => e.t === "struggle") && !next.result ? "struggle" : null);
   };
+  // Online, moves arrive from the server: a region that was decided meanwhile is shown as on one device.
+  const seen = React.useRef(states.length);
+  React.useEffect(() => {
+    if (!online || states.length === seen.current) return;
+    seen.current = states.length;
+    setSel(null);
+    if (live.events.some((e) => e.t === "struggle") && !over) setPopup("struggle");
+  }, [states.length]);
   // The computer moves when it is its turn and nothing else asks for attention.
-  const computer = live.result ? null : (saved.computers?.[seat] ?? null);
+  const computer = over ? null : (saved.computers?.[seat] ?? null);
   const commitRef = React.useRef(commit);
   commitRef.current = commit;
   React.useEffect(() => {
@@ -107,13 +199,17 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
   const chosen: Pick[] = sel && !effect ? sel.picks : [];
   const prompt = looking
     ? `Looking back: ${back === 0 ? "the start of the game" : `move ${back} of ${states.length - 1}`}.`
-    : live.result
+    : over
       ? ""
       : !sel
         ? computer
           ? `${names[seat]} is thinking.`
+          : !mine
+            ? online.standing
+              ? `You pass until ${names[seat]} plays a card.`
+              : `Waiting for ${names[seat]}.`
           : live.players[seat].hand.length
-            ? `${names[seat]}: play a card or pass.`
+            ? `${online ? "Your turn" : names[seat]}: play a card or pass.`
           : `${names[seat]} has no cards left, and passes.`
         : move
           ? `${theme.cards[sel.card].name}${sel.summon ? `, and ${names[seat]} summons the ${theme.factions[sel.summon.faction].name} follower from ${theme.regions[sel.summon.region]}` : ""}. Confirm?`
@@ -140,8 +236,8 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
       </div>
 
       <section className="side">
-        <Courts theme={theme} state={shown} names={names} turn={live.result ? -1 : seat} />
-        {!sel && !looking && last.length > 0 && !live.result && (
+        <Courts theme={theme} state={shown} names={names} turn={over ? -1 : seat} you={online?.seat} deadline={online?.deadline} />
+        {!sel && !looking && last.length > 0 && !over && (
           <p className="news" data-news>
             {last.join(" ")}
           </p>
@@ -150,8 +246,13 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
       </section>
 
       <footer className="foot">
-        {live.result && !looking ? (
-          <End theme={theme} state={live} names={names} onNew={() => onChange(null)} onBack={lookBack} />
+        {online?.trouble && (
+          <p className="trouble" role="alert" data-trouble>
+            {online.trouble}
+          </p>
+        )}
+        {over && !looking ? (
+          <End theme={theme} state={live} names={names} ended={online?.ended ?? null} again={online ? "Back to your games" : "New game"} onNew={online ? online.leave : () => onChange(null)} onBack={lookBack} />
         ) : (
           <>
             <p className="prompt" data-prompt aria-live="polite">
@@ -183,8 +284,14 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
                   </button>
                 </div>
               </div>
-            ) : computer ? null : (
-              <div className="hand" data-hand>
+            ) : computer ? null : !mine ? (
+              <div className="row">
+                <button className="btn" disabled={online.busy} onClick={() => online.setStanding(!online.standing)} data-standing>
+                  {online.standing ? "Stop passing" : `Pass until ${names[seat]} plays a card`}
+                </button>
+              </div>
+            ) : (
+              <div className="hand" data-hand aria-busy={online?.busy || undefined}>
                 {live.players[seat].hand.map((card, i) => (
                   <button key={i} className="card" onClick={() => setSel({ index: i, card, picks: [], summon: null })} data-card={card}>
                     <strong>{theme.cards[card].name}</strong>
@@ -195,6 +302,12 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
                   <strong>Pass</strong>
                   <span>{live.passes === names.length - 1 ? `Decides ${theme.regions[contested(live)!]} now.` : "Keep your cards. When all pass in a row, the next region is decided."}</span>
                 </button>
+                {online && live.passes < names.length - 1 && (
+                  <button className="card card-pass" onClick={() => online.setStanding(true)} data-pass-on>
+                    <strong>Keep passing</strong>
+                    <span>Pass now and on every turn, until someone plays a card or the region is decided.</span>
+                  </button>
+                )}
               </div>
             )}
           </>
@@ -243,15 +356,48 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
             <button className="btn" onClick={lookBack} disabled={states.length < 2}>
               History
             </button>
-            <button
-              className="btn"
-              disabled={!saved.moves.some((m) => !saved.computers?.[m.seat])}
-              onClick={takeBack}
-            >
-              Take back the last move
+            {!online && (
+              <button
+                className="btn"
+                disabled={!saved.moves.some((m) => !saved.computers?.[m.seat])}
+                onClick={takeBack}
+              >
+                Take back the last move
+              </button>
+            )}
+            {onOnline && (
+              <button className="btn" onClick={onOnline} data-online>
+                Play online
+              </button>
+            )}
+            {online && (
+              <button className="btn" onClick={online.leave} data-leave>
+                Back to your games
+              </button>
+            )}
+            {online ? (
+              !over && (
+                <button className="btn btn-danger" onClick={() => setPopup("resign")} data-resign>
+                  Resign
+                </button>
+              )
+            ) : (
+              <button className="btn btn-danger" onClick={() => setPopup("leave")}>
+                End this game
+              </button>
+            )}
+          </div>
+        </Modal>
+      )}
+      {popup === "resign" && online && (
+        <Modal title="Resign?" onClose={() => setPopup(null)}>
+          <p>You give up the game, and {names.filter((_, i) => i !== online.seat).join(" and ")} {names.length > 2 ? "win" : "wins"}. This cannot be undone.</p>
+          <div className="row">
+            <button className="btn" onClick={() => setPopup(null)}>
+              Play on
             </button>
-            <button className="btn btn-danger" onClick={() => setPopup("leave")}>
-              End this game
+            <button className="btn btn-danger" onClick={() => (setPopup(null), online.resign())} data-resign-yes>
+              Resign
             </button>
           </div>
         </Modal>
@@ -307,7 +453,7 @@ function Order({ theme, state, choices, chosen, onPick }: { theme: Theme; state:
 }
 
 /** Each player's court: followers per faction, complete sets, and cards left. */
-function Courts({ theme, state, names, turn }: { theme: Theme; state: GameState; names: string[]; turn: number }) {
+function Courts({ theme, state, names, turn, you, deadline }: { theme: Theme; state: GameState; names: string[]; turn: number; you?: Seat; deadline?: number | null }) {
   const teams = teamsOf(state);
   return (
     <ul className="courts" aria-label="The courts">
@@ -315,10 +461,11 @@ function Courts({ theme, state, names, turn }: { theme: Theme; state: GameState;
         <li key={i} className={i === turn ? "court court-turn" : "court"} data-court={i}>
           <span className="court-name">
             {names[i]}
+            {i === you && <small> you</small>}
             {teams.length < names.length && <small> team {teams.findIndex((t) => t.includes(i)) + 1}</small>}
           </span>
           <small className="court-cards">
-            {p.hand.length} {p.hand.length === 1 ? "card" : "cards"}
+            {i === turn && deadline ? <TimeLeft until={deadline} /> : `${p.hand.length} ${p.hand.length === 1 ? "card" : "cards"}`}
           </small>
           <span className="court-row">
             {FACTIONS.map((f) => (
@@ -334,18 +481,18 @@ function Courts({ theme, state, names, turn }: { theme: Theme; state: GameState;
 }
 
 /** The end takes the place of the hand, so the map stays in view. */
-function End({ theme, state, names, onNew, onBack }: { theme: Theme; state: GameState; names: string[]; onNew: () => void; onBack: () => void }) {
-  const result = state.result!;
+function End({ theme, state, names, ended, again, onNew, onBack }: { theme: Theme; state: GameState; names: string[]; ended: OnlineSeat["ended"]; again: string; onNew: () => void; onBack: () => void }) {
+  const winners = ended?.winners ?? state.result!.winners;
   return (
     <div className="end" data-end>
-      <h2>{result.winners.map((w) => names[w]).join(" and ")} {result.winners.length > 1 ? "win" : "wins"}</h2>
-      <p>{resultText(theme, names, state, result)}</p>
+      <h2>{winners.map((w) => names[w]).join(" and ")} {winners.length > 1 ? "win" : "wins"}</h2>
+      <p>{ended ? `${names[ended.seat]} ${ended.by === "resign" ? "resigned" : "ran out of time"}.` : resultText(theme, names, state, state.result!)}</p>
       <div className="row">
         <button className="btn" onClick={onBack}>
           Look back
         </button>
         <button className="btn btn-main" onClick={onNew} data-new>
-          New game
+          {again}
         </button>
       </div>
     </div>
