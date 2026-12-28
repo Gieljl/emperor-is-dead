@@ -21,7 +21,7 @@ const SCREENS = JSON.parse(readFileSync("trial/screens.json", "utf8"));
 const screens = list("screen", Object.keys(SCREENS).join(","));
 const moments = list("at", "middle");
 const taps = all("tap");
-const more = ["level", "seed", "view", "home"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
+const more = ["level", "seed", "view"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
 
 const PORT = 4183;
 const server = spawn("node_modules/.bin/vite", ["--config", "trial/vite.config.ts", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
@@ -50,7 +50,7 @@ try {
       }
       // Until what moves has come to rest.
       await page.waitForTimeout(900);
-      const file = `shots/${at}-${name}${all("home")[0] ? "-" + all("home")[0] : ""}.png`;
+      const file = `shots/${at}-${name}.png`;
       await page.screenshot({ path: file });
       console.log(file);
       await page.close();

@@ -114,6 +114,8 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
         </linearGradient>
       </defs>
       <g dangerouslySetInnerHTML={ground} />
+      {/* A dark line under the pale one: round a white home the pale one alone would not show. */}
+      {now && <path d={regionPath(now)} className="edge-now-under" />}
       {now && <path d={regionPath(now)} className="edge-now" />}
       {REGIONS.map((r) => {
         const pick: Pick = { k: "region", region: r };
@@ -194,7 +196,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
                 <Disc theme={theme} result={result} />
               </g>
             ) : (
-              <text y="19" className="round-number" fill={NIGHT}>
+              <text y="19" className="round-number" fill={GROUND[r].line ? GROUND[r].ink : NIGHT}>
                 {i + 1}
               </text>
             )}

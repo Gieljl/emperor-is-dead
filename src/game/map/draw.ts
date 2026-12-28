@@ -2,7 +2,7 @@
 // ground. Board.tsx puts the names and the pieces on it. All of it is our own
 // drawing.
 
-import { FACTIONS, Faction, HOME, REGIONS, RegionId } from "../engine/data";
+import { Faction, REGIONS, RegionId } from "../engine/data";
 import { ARRAKIS } from "./arrakis";
 import { contours, flowing, hills } from "./contours";
 import { Point, distance, inside, linesOf, outline, pathOf, raggedRing } from "./geometry";
@@ -10,27 +10,23 @@ import { Point, distance, inside, linesOf, outline, pathOf, raggedRing } from ".
 export const NIGHT = "#17212b";
 export const PALE = "#f7e8c4";
 const SAND = "#c98a4b";
+/** The ground of a home. */
+const WHITE = { light: "#fffdf6", dark: "#ece5d3" };
 
-/** Each region's colour, from its lit side to its dark side. The homes have the colour of their faction. */
-export const GROUND: Record<RegionId, { light: string; dark: string; ink: string }> = {
-  moray: { light: "#36809a", dark: "#225a70", ink: PALE },
+/**
+ * Each region's colour, from its lit side to its dark side. A home is white, the only white on the
+ * map, with its name and its lines of height in the colour of its faction (`line`).
+ */
+export const GROUND: Record<RegionId, { light: string; dark: string; ink: string; line?: string }> = {
+  moray: { light: WHITE.light, dark: WHITE.dark, ink: "#1b5873", line: "#1f6f9c" },
   strathclyde: { light: "#f0c67a", dark: "#d3a055", ink: NIGHT },
   lancaster: { light: "#de9356", dark: "#bd6f38", ink: NIGHT },
   northumbria: { light: "#e6d09e", dark: "#c3a971", ink: NIGHT },
-  gwynedd: { light: "#b24a3c", dark: "#842d26", ink: PALE },
+  gwynedd: { light: WHITE.light, dark: WHITE.dark, ink: "#842d26", line: "#a8362b" },
   warwick: { light: "#fae2a9", dark: "#e2c380", ink: NIGHT },
-  essex: { light: "#719464", dark: "#4e6d46", ink: PALE },
+  essex: { light: WHITE.light, dark: WHITE.dark, ink: "#2f5c3a", line: "#3d7048" },
   devon: { light: "#b36d49", dark: "#8d4d31", ink: PALE },
 };
-
-// PROPOSALS, not to be merged: ?home=wapen, kleur or vaandel shows one of three ways to mark a home.
-const LOOK = typeof location === "undefined" ? null : (new URLSearchParams(location.search).get("home") ?? new URLSearchParams(import.meta.env.VITE_TRIAL ?? "").get("home"));
-if (LOOK === "kleur")
-  Object.assign(GROUND, {
-    lancaster: { light: "#e0b470", dark: "#c2924f", ink: NIGHT },
-    devon: { light: "#d3ab72", dark: "#b0874f", ink: NIGHT },
-  });
-const homeOf = (r: RegionId) => FACTIONS.find((f) => HOME[f] === r);
 
 const lines = linesOf(ARRAKIS);
 const shape = Object.fromEntries(REGIONS.map((r) => [r, outline(lines, ARRAKIS.regions[r])])) as Record<RegionId, Point[]>;
@@ -82,24 +78,7 @@ function land(r: RegionId): string {
   const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const;
   const height = (x: number, y: number) => rough(x, y) * 13 + distance([x, y], shape[r]) / 16;
   const d = contours(height, box, 8).map((l) => flowing(l.points)).join("");
-  const f = homeOf(r);
-  let mark = "";
-  if (f && LOOK === "wapen") {
-    const [x, y] = ARRAKIS.spots[r].followers;
-    mark = `<path d="${PIECE[f]}" transform="translate(${x} ${y - 8}) scale(6.6)" fill="${PALE}" fill-opacity=".17" stroke="${PALE}" stroke-opacity=".6" stroke-width=".6" stroke-linejoin="round"/>`;
-  }
-  if (f && LOOK === "kleur") mark = `<path d="${regionPath(r)}" fill="none" stroke="${PALE}" stroke-width="30" stroke-linejoin="round"/><path d="${regionPath(r)}" fill="none" stroke="${GROUND[r].dark}" stroke-width="19" stroke-linejoin="round"/>`;
-  return `<g clip-path="url(#in-${r})"><path d="${regionPath(r)}" fill="url(#ground-${r})"/><path d="${d}" fill="none" stroke="${NIGHT}" stroke-width="1.5" opacity=".3"/>${mark}</g>`;
-}
-
-/** PROPOSAL: a banner planted in a home, pale cloth with the sign of its faction. */
-function banners(): string {
-  if (LOOK !== "vaandel") return "";
-  return FACTIONS.map((f) => {
-    const [x, y] = ARRAKIS.spots[HOME[f]].name;
-    const cloth = "M-27 -40H27V34L0 16L-27 34Z";
-    return `<g transform="translate(${x} ${y - 68})"><path d="${cloth}" transform="translate(5 6)" fill="#0b1014" fill-opacity=".45"/><path d="M-36 -40H36" stroke="${NIGHT}" stroke-width="9" stroke-linecap="round"/><path d="${cloth}" fill="${PALE}" stroke="${NIGHT}" stroke-width="4" stroke-linejoin="round"/><path d="M-36 -40H36" stroke="${GROUND[HOME[f]].dark}" stroke-width="4" stroke-linecap="round"/><path d="${PIECE[f]}" transform="translate(0 -12) scale(1.15)" fill="${GROUND[HOME[f]].dark}"/></g>`;
-  }).join("");
+  return `<g clip-path="url(#in-${r})"><path d="${regionPath(r)}" fill="url(#ground-${r})"/><path d="${d}" fill="none" stroke="${GROUND[r].line ?? NIGHT}" stroke-width="1.5" opacity="${GROUND[r].line ? 0.45 : 0.3}"/></g>`;
 }
 
 /** The landing rock, drawn as a region is: its own lines of height on stone. */
@@ -156,7 +135,7 @@ const drawGround = () => {
     .map(([name]) => pathOf(lines[name], false))
     .join("");
   const edge = pathOf(coast);
-  return `<defs>${gradients}</defs>${desert()}<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="19" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="11" stroke-linejoin="round"/>${REGIONS.map(land).join("")}<path d="${borders}" fill="none" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>${banners()}${stone()}`;
+  return `<defs>${gradients}</defs>${desert()}<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="19" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="11" stroke-linejoin="round"/>${REGIONS.map(land).join("")}<path d="${borders}" fill="none" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>${stone()}`;
 };
 
 /** The land as SVG markup, to put inside an <svg> with the map's size as its viewBox. */

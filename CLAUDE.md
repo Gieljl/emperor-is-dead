@@ -20,6 +20,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
 - **An explanation is one plain sentence** on a line of its own, and none where the name says enough. The rulebook has the rest.
 - **On the map a dashed edge can be chosen, a solid one is chosen.**
 - **A shape as well as a colour** tells the factions apart.
+- **A home is white.** The three home regions are the only white on the map, with the name and the lines of height in the colour of their faction (`GROUND` in `draw.ts`); the owner chose this on 28 December 2026. No other region or mark on the land is white.
 - Letters have a contrast of at least 4.5 to 1 on what they stand on.
 - A new colour or size gets a name in `src/style/tokens.css` first.
 
