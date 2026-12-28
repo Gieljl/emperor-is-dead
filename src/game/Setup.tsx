@@ -36,6 +36,7 @@ export function Setup({ theme, onStart, onRules }: { theme: Theme; onStart: (sav
   };
   return (
     <main className="setup">
+      <img className="setup-logo" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />
       <h1>{theme.title}</h1>
       <p className="note">{theme.tagline}</p>
       <section className="setup-form">

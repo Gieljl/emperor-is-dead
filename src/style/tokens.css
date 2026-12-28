@@ -49,6 +49,8 @@
   --lay-open: rgba(247, 232, 196, 0.16);
   --lay-chosen: rgba(247, 232, 196, 0.45);
   --lay-left: rgba(11, 16, 20, 0.35);
+  /* The logo over the name at the start. */
+  --logo: 96px;
   --layer-tools: 5;
   --layer-popup: 20;
   --layer-notice: 30;
