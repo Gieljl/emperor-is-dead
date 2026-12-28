@@ -1,4 +1,5 @@
 import * as React from "react";
+import { LEVELS, Level } from "./ai/ai";
 import { Saved } from "./saved";
 import { Theme } from "./themes/theme";
 
@@ -16,21 +17,25 @@ const storedNames = (): string[] => {
 export function Setup({ theme, onStart, onRules }: { theme: Theme; onStart: (saved: Saved) => void; onRules: () => void }) {
   const [count, setCount] = React.useState(2);
   const [names, setNames] = React.useState(() => [0, 1, 2, 3].map((i) => storedNames()[i] ?? ""));
+  /** Who plays each seat: a person, or the computer at a level. Alone at the start, so against the computer. */
+  const [kinds, setKinds] = React.useState<(Level | null)[]>([null, "normal", "normal", "normal"]);
   const start = () => {
-    const clean = names.slice(0, count).map((n, i) => n.trim().slice(0, 16) || `Player ${i + 1}`);
+    const computers = kinds.slice(0, count);
+    const several = computers.filter(Boolean).length > 1;
+    const clean = names.slice(0, count).map((n, i) => (computers[i] ? (several ? `Computer ${i + 1}` : "Computer") : n.trim().slice(0, 16) || `Player ${i + 1}`));
     try {
       localStorage.setItem(NAMES_KEY, JSON.stringify(names.map((n) => n.trim().slice(0, 16))));
     } catch {
       /* no storage: asked again next time */
     }
-    onStart({ v: 1, names: clean, seed: Math.floor(Math.random() * 2 ** 31), moves: [] });
+    onStart({ v: 1, names: clean, computers, seed: Math.floor(Math.random() * 2 ** 31), moves: [] });
   };
   return (
     <main className="setup">
       <h1>{theme.title}</h1>
       <p className="note">{theme.tagline}</p>
       <section className="setup-form">
-        <h2>On one device</h2>
+        <h2>A new game</h2>
         <div className="seg" role="radiogroup" aria-label="Players">
           {[2, 3, 4].map((n) => (
             <button key={n} role="radio" aria-checked={count === n} className={count === n ? "seg-on" : ""} onClick={() => setCount(n)}>
@@ -40,11 +45,20 @@ export function Setup({ theme, onStart, onRules }: { theme: Theme; onStart: (sav
         </div>
         {count === 4 && <p className="note">Four play in two teams: players 1 and 3 against 2 and 4.</p>}
         {names.slice(0, count).map((name, i) => (
-          <label key={i} className="field">
+          <div key={i} className="field">
             <span>Player {i + 1}</span>
-            <input value={name} maxLength={16} placeholder={`Player ${i + 1}`} onChange={(e) => setNames(names.map((n, j) => (j === i ? e.target.value : n)))} />
-          </label>
+            <select value={kinds[i] ?? ""} aria-label={`Who plays player ${i + 1}`} data-kind={i} onChange={(e) => setKinds(kinds.map((k, j) => (j === i ? (e.target.value as Level) || null : k)))}>
+              <option value="">A person</option>
+              {LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  Computer, {level}
+                </option>
+              ))}
+            </select>
+            {!kinds[i] && <input value={name} maxLength={16} aria-label={`Name of player ${i + 1}`} placeholder="Name" onChange={(e) => setNames(names.map((n, j) => (j === i ? e.target.value : n)))} />}
+          </div>
         ))}
+        {kinds.slice(0, count).filter((k) => !k).length > 1 && <p className="note">People take turns on this device.</p>}
         <button className="btn btn-main" onClick={start} data-start>
           Start the game
         </button>

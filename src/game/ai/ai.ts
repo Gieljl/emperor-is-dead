@@ -1,0 +1,147 @@
+// The computer as a player. It knows no rule of its own: it takes every move
+// the rules allow (effectsOf, summonsOf), looks at the board each would leave,
+// and plays the one it likes best. The levels differ in how well they look.
+
+import { CardId, FACTIONS, Faction, REGIONS } from "../engine/data";
+import { GameState, Move, Seat, afterEffect, applyMove, effectsOf, summonsOf, teamsOf } from "../engine/engine";
+
+export const LEVELS = ["easy", "normal", "hard"] as const;
+export type Level = (typeof LEVELS)[number];
+
+interface Taste {
+  /** How much chance there is in what it picks: 0 always takes the best. */
+  noise: number;
+  /** What a card still in hand is worth: the higher, the more patiently it passes. */
+  card: number;
+  /** Whether it thinks about the invasion at all. */
+  invasion: boolean;
+  /** How much it goes by how the game would end if nobody played another card (0 to 1). */
+  settle: number;
+}
+
+const TASTE: Record<Level, Taste> = {
+  easy: { noise: 0.9, card: 0.02, invasion: false, settle: 0 },
+  normal: { noise: 0.3, card: 0.1, invasion: true, settle: 0.7 },
+  hard: { noise: 0, card: 0.16, invasion: true, settle: 1 },
+};
+
+const clip = (x: number, to = 3) => Math.max(-to, Math.min(to, x));
+
+/**
+ * How the game would end for these seats if nobody played another card: every struggle
+ * decided by the board as it stands. Above 0 is a win, and the further the safer.
+ */
+function settled(s: GameState, mine: Seat[], others: Seat[]): number {
+  const held: Record<Faction, number> = { scottish: 0, welsh: 0, english: 0 };
+  const last: Record<Faction, number> = { scottish: -1, welsh: -1, english: -1 };
+  let unstable = 0;
+  for (let i = 0; i < s.order.length && unstable < 3; i++) {
+    const { followers, result } = s.regions[s.order[i]];
+    let won: Faction | null = null;
+    if (result === "unstable") unstable += 1;
+    else if (result) won = result;
+    else {
+      const most = Math.max(followers.scottish, followers.welsh, followers.english);
+      const top = FACTIONS.filter((f) => followers[f] === most);
+      if (most === 0 || top.length > 1) unstable += 1;
+      else won = top[0];
+    }
+    if (won) (held[won] += 1), (last[won] = i);
+  }
+  if (unstable >= 3) {
+    const sets = (seats: Seat[]) => Math.min(...FACTIONS.map((f) => seats.reduce((n, i) => n + s.players[i].court[f], 0)));
+    return clip(sets(mine) - sets(others));
+  }
+  const [first, second] = [...FACTIONS].sort((a, b) => held[b] - held[a] || last[b] - last[a]);
+  const best = (seats: Seat[], f: Faction) => Math.max(...seats.map((i) => s.players[i].court[f]));
+  return clip(best(mine, first) - best(others, first)) + 0.3 * clip(best(mine, second) - best(others, second));
+}
+
+/** How good the position looks for a seat: above 0 is ahead. */
+export function valueOf(s: GameState, seat: Seat, taste: Taste = TASTE.hard): number {
+  const teams = teamsOf(s);
+  const mine = teams.find((t) => t.includes(seat))!;
+  if (s.result) return s.result.winners.includes(seat) ? (s.result.winners.length > mine.length ? 5 : 10) : -10;
+
+  // Who will hold what: decided regions count whole, the others by who leads there now,
+  // and less the later their struggle comes.
+  const power: Record<Faction, number> = { scottish: 0, welsh: 0, english: 0 };
+  let unstable = 0;
+  for (const r of REGIONS) {
+    const { followers, result } = s.regions[r];
+    if (result === "unstable") unstable += 1;
+    else if (result) power[result] += 1;
+    else {
+      const wait = s.order.indexOf(r) - s.struggle;
+      const sure = Math.max(0.4, 0.95 - 0.08 * wait);
+      const [a, b] = FACTIONS.map((f) => followers[f]).sort((x, y) => y - x);
+      if (a === b) unstable += sure * 0.8;
+      else power[FACTIONS.find((f) => followers[f] === a)!] += sure * (a - b > 1 ? 1 : 0.7);
+    }
+  }
+  const weight = FACTIONS.map((f) => Math.exp(1.6 * power[f]));
+  const all = weight[0] + weight[1] + weight[2];
+
+  // At a coronation each player counts alone, and a teammate's win is a win.
+  const others = s.players.map((_, i) => i).filter((i) => !mine.includes(i));
+  const best = (seats: Seat[], f: Faction) => Math.max(...seats.map((i) => s.players[i].court[f]));
+  let crown = 0;
+  FACTIONS.forEach((f, i) => (crown += (weight[i] / all) * clip(best(mine, f) - best(others, f))));
+
+  // At an invasion a team counts its followers together.
+  const sets = (seats: Seat[]) => Math.min(...FACTIONS.map((f) => seats.reduce((n, i) => n + s.players[i].court[f], 0)));
+  const theirs = Math.max(...teams.filter((t) => t !== mine).map(sets));
+  const invasion = taste.invasion ? Math.min(0.95, (unstable / 3) ** 2) : 0;
+
+  const guess = (1 - invasion) * crown + invasion * clip(sets(mine) - theirs);
+  const value = taste.settle ? (1 - taste.settle) * guess + taste.settle * settled(s, mine, others) : guess;
+  return value + taste.card * s.players[seat].hand.length;
+}
+
+/** Every move the seat to play can make, with how the board looks to it afterwards, the best first. */
+function movesOf(s: GameState, taste: Taste, noise: () => number): { move: Move; value: number }[] {
+  const seat = s.turn;
+  const pass: Move = { t: "pass", seat };
+  const found: { move: Move; value: number }[] = [{ move: pass, value: valueOf(applyMove(s, pass), seat, taste) + noise() }];
+  for (const card of new Set<CardId>(s.players[seat].hand)) {
+    for (const effect of effectsOf(s, seat, card)) {
+      const after = afterEffect(s, effect);
+      after.players[seat].hand.splice(after.players[seat].hand.indexOf(card), 1);
+      const summons = summonsOf(after);
+      for (const summon of summons.length ? summons : [null]) {
+        // The follower is taken and put back, rather than a copy of the board made for each.
+        if (summon) (after.regions[summon.region].followers[summon.faction] -= 1), (after.players[seat].court[summon.faction] += 1);
+        found.push({ move: { t: "play", seat, card, effect, summon }, value: valueOf(after, seat, taste) + noise() });
+        if (summon) (after.regions[summon.region].followers[summon.faction] += 1), (after.players[seat].court[summon.faction] -= 1);
+      }
+    }
+  }
+  return found.sort((a, b) => b.value - a.value);
+}
+
+/** How many of its best moves the hard level thinks through. */
+const WIDTH = 6;
+
+/** The move the computer makes for the seat whose turn it is. `random` gives numbers from 0 to 1. */
+export function chooseMove(s: GameState, level: Level, random: () => number = Math.random): Move {
+  const seat = s.turn;
+  const taste = TASTE[level];
+  // Two draws make a bell-shaped chance, so a weak level errs a little often and badly now and then.
+  const noise = () => (taste.noise ? (random() + random() - 1) * 2 * taste.noise : 0);
+  const moves = movesOf(s, taste, noise);
+  if (level !== "hard") return moves[0].move;
+
+  // The hard level also looks at the answer: for each of its best moves, what the next
+  // player would do, and how the board looks after that.
+  let best = moves[0].move;
+  let bestValue = -Infinity;
+  const tried = moves.slice(0, WIDTH);
+  if (!tried.some((m) => m.move.t === "pass")) tried.push(moves.find((m) => m.move.t === "pass")!);
+  for (const { move } of tried) {
+    let after = applyMove(s, move);
+    if (!after.result && after.turn !== seat) after = applyMove(after, movesOf(after, taste, () => 0)[0].move);
+    const value = valueOf(after, seat, taste);
+    if (value > bestValue) (bestValue = value), (best = move);
+  }
+  return best;
+}

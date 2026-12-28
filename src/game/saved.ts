@@ -1,6 +1,7 @@
 // A game on this device: how it began and every move since. The position is
 // worked out again from those, so looking back needs nothing stored.
 
+import { Level } from "./ai/ai";
 import { GameState, Move, applyMove, newGame } from "./engine/engine";
 
 export const STORAGE_KEY = "emperor:v1";
@@ -8,6 +9,8 @@ export const STORAGE_KEY = "emperor:v1";
 export interface Saved {
   v: 1;
   names: string[];
+  /** For each seat the level of the computer that plays it. A game from before the computer has none. */
+  computers?: (Level | null)[];
   seed: number;
   moves: Move[];
 }
