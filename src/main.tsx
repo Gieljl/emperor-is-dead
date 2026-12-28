@@ -3,6 +3,7 @@ import "@fontsource/josefin-sans/600.css";
 import "./style/tokens.css";
 import "./game/game.css";
 import "./game/history.css";
+import "./game/online.css";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { Game } from "./game/Game";

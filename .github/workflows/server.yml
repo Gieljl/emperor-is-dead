@@ -1,0 +1,74 @@
+name: Deploy the online server
+
+# Deploys server/ (a Cloudflare Worker) when it or the rules engine changes on
+# main. Needs the repository secrets CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID; without them this workflow does nothing. When the
+# repository secrets VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are set (make a
+# pair with `yarn vapid-keys` in server/), they are stored on the worker, and
+# it sends notifications.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "src/game/engine/**"
+      - ".github/workflows/server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy worker
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+    steps:
+      - name: Checkout
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: yarn
+          cache-dependency-path: |
+            yarn.lock
+            server/yarn.lock
+
+      - name: Install, test and deploy
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          yarn install --frozen-lockfile
+          yarn test --run
+          cd server
+          yarn install --frozen-lockfile
+          yarn typecheck
+          yarn deploy
+
+      - name: Store the keys for notifications on the worker
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.VAPID_PUBLIC_KEY != '' && env.VAPID_PRIVATE_KEY != ''
+        working-directory: server
+        run: |
+          node -e '
+            const out = {};
+            for (const k of ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"]) out[k] = process.env[k];
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/secrets.json", JSON.stringify(out));
+          '
+          npx wrangler secret bulk "$RUNNER_TEMP/secrets.json"
+          rm "$RUNNER_TEMP/secrets.json"
+
+      - name: Skipped
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "No CLOUDFLARE_API_TOKEN secret set; the online server was not deployed."
