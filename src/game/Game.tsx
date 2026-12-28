@@ -6,6 +6,7 @@ import { GameState, Move, Summon, afterEffect, applyMove, contested, summonsOf, 
 import { ARRAKIS } from "./map/arrakis";
 import { GROUND, PIECE } from "./map/draw";
 import { Modal } from "./Modal";
+import { NewVersion } from "./NewVersion";
 import { PieceIcon, Sign } from "./pieces";
 import { Pick, nextPicks, previewOf, samePick, waysOf } from "./play/picks";
 import { Rulebook } from "./Rulebook";
@@ -23,6 +24,7 @@ export function Game({ theme }: { theme: Theme }) {
     <>
       {saved ? <Table theme={theme} saved={saved} onChange={setSaved} onRules={() => setRules(true)} /> : <Setup theme={theme} onStart={setSaved} onRules={() => setRules(true)} />}
       {rules && <Rulebook theme={theme} onClose={() => setRules(false)} />}
+      <NewVersion />
     </>
   );
 }
