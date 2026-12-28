@@ -4,10 +4,12 @@ import { Board } from "./Board";
 import { CardId, FACTIONS, RegionId } from "./engine/data";
 import { GameState, Move, Summon, afterEffect, applyMove, contested, summonsOf, teamsOf } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
-import { GROUND, PIECE } from "./map/draw";
+import { GROUND } from "./map/draw";
+import { Log, LookBack, loadLogOpen, storeLogOpen } from "./History";
 import { Modal } from "./Modal";
-import { PieceIcon, Sign } from "./pieces";
+import { PieceIcon, ResultDisc, Sign } from "./pieces";
 import { Pick, nextPicks, previewOf, samePick, waysOf } from "./play/picks";
+import { storyOf } from "./play/story";
 import { Rulebook } from "./Rulebook";
 import { Saved, loadSaved, replay, storeSaved } from "./saved";
 import { Setup } from "./Setup";
@@ -39,7 +41,7 @@ interface Sel {
   summon: Summon | null;
 }
 
-type Popup = null | "menu" | "history" | "pass" | "struggle" | "leave";
+type Popup = null | "menu" | "pass" | "struggle" | "leave";
 
 function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void }) {
   const states = React.useMemo(() => replay(saved), [saved]);
@@ -49,6 +51,14 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
   /** Looking back: the number of the position on screen. */
   const [back, setBack] = React.useState<number | null>(null);
   const [popup, setPopup] = React.useState<Popup>(null);
+  const story = React.useMemo(() => storyOf(states), [states]);
+  const [logOpen, setLogOpen] = React.useState(loadLogOpen);
+  /** History: the map shows a moment of the game, the last one first. */
+  const lookBack = () => {
+    setSel(null);
+    setPopup(null);
+    setBack(states.length - 1);
+  };
 
   const seat = live.turn;
   const looking = back !== null;
@@ -94,7 +104,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
   const choices: Pick[] = looking || !sel || move ? [] : effect ? summons.map((s) => ({ k: "piece", ...s })) : step!.choices;
   const chosen: Pick[] = sel && !effect ? sel.picks : [];
   const prompt = looking
-    ? `Looking back: ${back === 0 ? "the start of the game" : `after move ${back} of ${states.length - 1}`}.`
+    ? `Looking back: ${back === 0 ? "the start of the game" : `move ${back} of ${states.length - 1}`}.`
     : live.result
       ? ""
       : !sel
@@ -113,7 +123,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
   const last = live.events.filter((e) => e.t !== "end").map((e) => eventText(theme, names, e, live));
 
   return (
-    <div className="table" data-turn={seat} data-over={live.result ? "" : undefined}>
+    <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={logOpen ? "" : undefined}>
       <header className="bar">
         <button className="btn btn-icon" onClick={() => setPopup("menu")} aria-label="Menu" data-menu>
           <Sign name="menu" />
@@ -134,28 +144,28 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
             {last.join(" ")}
           </p>
         )}
+        {looking && <Log theme={theme} names={names} story={story} at={back} onGo={setBack} last={live} />}
       </section>
 
       <footer className="foot">
         {live.result && !looking ? (
-          <End theme={theme} state={live} names={names} onNew={() => onChange(null)} onBack={() => setBack(states.length - 1)} />
+          <End theme={theme} state={live} names={names} onNew={() => onChange(null)} onBack={lookBack} />
         ) : (
           <>
             <p className="prompt" data-prompt aria-live="polite">
               {prompt}
             </p>
             {looking ? (
-              <div className="row">
-                <button className="btn" onClick={() => setBack(back - 1)} disabled={back === 0}>
-                  Earlier
-                </button>
-                <button className="btn" onClick={() => setBack(back + 1)} disabled={back === states.length - 1}>
-                  Later
-                </button>
-                <button className="btn btn-main" onClick={() => setBack(null)}>
-                  Back to the game
-                </button>
-              </div>
+              <LookBack
+                theme={theme}
+                names={names}
+                story={story}
+                at={back}
+                onGo={setBack}
+                logOpen={logOpen}
+                onLog={(open) => (setLogOpen(open), storeLogOpen(open))}
+                onLeave={() => setBack(null)}
+              />
             ) : sel ? (
               // The card in hand takes the place of the hand: the map gets the room while it is tapped.
               <div className="chosen" data-chosen={sel.card}>
@@ -228,7 +238,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
             <button className="btn" onClick={() => (setPopup(null), onRules())}>
               How to play
             </button>
-            <button className="btn" onClick={() => setPopup("history")} disabled={states.length < 2}>
+            <button className="btn" onClick={lookBack} disabled={states.length < 2}>
               History
             </button>
             <button
@@ -257,25 +267,6 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
           </div>
         </Modal>
       )}
-      {popup === "history" && (
-        <Modal title="History" onClose={() => setPopup(null)} wide>
-          <ol className="log">
-            {states.slice(1).map((s, i) => (
-              <li key={i}>
-                <button
-                  onClick={() => {
-                    setSel(null);
-                    setBack(i + 1);
-                    setPopup(null);
-                  }}
-                >
-                  {s.events.map((e) => eventText(theme, names, e, s)).join(" ")}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </Modal>
-      )}
     </div>
   );
 }
@@ -300,10 +291,7 @@ function Order({ theme, state, choices, chosen, onPick }: { theme: Theme; state:
             <button className={cls} style={style} disabled={!open} onClick={() => onPick(pick)} data-order={r} aria-label={`${i + 1}: ${theme.regions[r]}${result ? `, ${result === "unstable" ? "unstable" : theme.factions[result].name}` : ""}${state.negotiated.includes(r) ? ", marked" : ""}`}>
               <b>{i + 1}</b>
               {result ? (
-                <svg width="20" height="20" viewBox="-22 -22 44 44" aria-hidden="true">
-                  <circle r="19" fill={result === "unstable" ? "var(--night)" : theme.factions[result].color} stroke="var(--pale)" strokeWidth="3" />
-                  {result === "unstable" ? <path d="M-8 -8L8 8M8 -8L-8 8" stroke="var(--pale)" strokeWidth="4" /> : <path d={PIECE[result]} fill="var(--pale)" transform="scale(.55)" />}
-                </svg>
+                <ResultDisc theme={theme} result={result} />
               ) : (
                 <span>{theme.regions[r]}</span>
               )}

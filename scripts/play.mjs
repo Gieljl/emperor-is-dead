@@ -79,7 +79,19 @@ async function play(browser, screen) {
   await page.locator("[data-menu]").click();
   await page.getByRole("button", { name: "History" }).click();
   await shot("7-history");
-  await page.locator(".log button").first().click();
+  // A tap on a line of the log, a step with the arrow, and a drag of the frame over the timeline.
+  await page.locator("[data-told]").first().click();
+  if ((await page.locator("[data-timeline] [role=slider]").getAttribute("aria-valuenow")) !== "1") throw new Error(`${screen.name}: the log did not go to the first move`);
+  await page.locator("[data-later]").click();
+  const here = await page.locator("[data-here]").boundingBox();
+  await page.mouse.move(here.x + here.width / 2, here.y + here.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(here.x + here.width / 2 + 70, here.y + here.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const at = Number(await page.locator("[data-timeline] [role=slider]").getAttribute("aria-valuenow"));
+  if (!(at > 2)) throw new Error(`${screen.name}: the frame on the timeline was not dragged (move ${at})`);
+  if ((await page.locator("[aria-current=step]").getAttribute("data-told")) !== String(at)) throw new Error(`${screen.name}: the log does not mark the move on the timeline`);
+  if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error(`${screen.name}: History is wider than the screen`);
   await shot("8-looking-back");
   await page.getByRole("button", { name: "Back to the game" }).click();
   await page.locator("[data-new]").click();

@@ -1,0 +1,66 @@
+/* History: the game on one line to drag through, and told back move by move. */
+.look { display: flex; flex-direction: column; gap: var(--gap-2); min-width: 0; }
+.look-time { display: flex; align-items: center; gap: var(--gap-2); min-width: 0; }
+.look-log[aria-pressed="true"] { border-color: var(--pale); background: var(--night-high); }
+
+/* The timeline: the names on the left, the struggles and a row for each player on the right. */
+.tl { flex: 1; min-width: 0; display: flex; gap: var(--gap-2); font: 600 var(--text-xs)/1 var(--font); user-select: none; -webkit-user-select: none; }
+.tl-names { flex: none; width: 3.75rem; color: var(--pale-dim); }
+.tl-names span { display: block; height: var(--tl-row); line-height: var(--tl-row); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-names span:first-child { height: var(--tl-bar); line-height: var(--tl-bar); }
+.tl-view { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tl-view::-webkit-scrollbar { display: none; }
+.tl-strip { position: relative; height: calc(var(--tl-bar) + var(--rows) * var(--tl-row)); cursor: pointer; }
+.tl-bar { position: absolute; inset: 0 0 auto; height: var(--tl-bar); touch-action: none; cursor: grab; }
+.tl-part { position: absolute; top: 0; height: calc(var(--tl-bar) - var(--gap-1)); padding: 0 var(--gap-1); display: flex; align-items: center; justify-content: space-between; gap: var(--gap-1); background: var(--night-high); font-variant-numeric: tabular-nums; }
+/* The number of a long struggle stays in sight while the line scrolls. */
+.tl-part b { position: sticky; left: var(--gap-1); }
+.tl-part-on { background: var(--sand); color: var(--sand-ink); }
+.tl-row { position: absolute; left: var(--gap-2); right: var(--gap-2); top: calc(var(--tl-bar) + var(--row) * var(--tl-row)); height: var(--tl-row); border-bottom: 1px solid var(--line); }
+/* own size: the marks are drawings, a small card for a card played and a dot for a pass */
+.tl-mark { position: absolute; top: calc(var(--tl-bar) + (var(--row) + 0.5) * var(--tl-row)); transform: translate(-50%, -50%); pointer-events: none; }
+.tl-card { width: 7px; height: 10px; border-radius: 1.5px; background: var(--pale); }
+.tl-pass { width: 4px; height: 4px; border-radius: 50%; background: var(--pale-dim); }
+.tl-here { position: absolute; top: 0; bottom: 0; width: 16px; transform: translateX(-50%); border: 2px solid var(--pale); border-radius: var(--corner); touch-action: none; cursor: grab; z-index: var(--layer-over); }
+
+/* The log: a heading for each struggle, a row for each move. */
+.story { min-height: 0; max-height: 24dvh; overflow-y: auto; overscroll-behavior: contain; }
+.story section + section { margin-top: var(--gap-3); }
+.story h3 { position: sticky; top: 0; z-index: var(--layer-over); margin: 0; padding: var(--gap-1) var(--gap-2); min-height: 1.75rem; display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); background: var(--night-high); color: var(--pale); font-size: var(--text-s); }
+.story li + li { border-top: 1px solid var(--line); }
+.told { width: 100%; min-height: var(--tap); padding: var(--gap-2); display: flex; align-items: flex-start; gap: var(--gap-3); text-align: left; background: none; border: 0; font-size: var(--text-s); line-height: 1.25; cursor: pointer; }
+.told:hover { background: var(--night-raised); }
+.told-on, .told-on:hover { background: var(--night-high); box-shadow: inset 0 0 0 2px var(--pale); }
+.told-who { flex: none; width: 4.75rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.told-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.told-what small { font-size: var(--text-xs); line-height: 1.3; color: var(--pale-dim); }
+.told-pass { color: var(--pale-dim); }
+.told-end { padding: var(--gap-2); display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-1) var(--gap-3); font-size: var(--text-s); font-weight: 600; }
+.told-tally { margin-left: auto; display: flex; gap: var(--gap-2); font-variant-numeric: tabular-nums; }
+.told-tally span { display: inline-flex; align-items: center; gap: 2px; }
+
+/* On a phone the log can be put away, for the map. */
+@media (max-width: 899px) {
+  .table:not([data-log-open]) .story { display: none; }
+}
+/* On a wide screen the log stands beside the map, under the courts, and is always there. */
+@media (min-width: 900px) {
+  .table[data-looking] .side { overflow: hidden; }
+  .story { flex: 1; max-height: none; }
+  .look-log { display: none; }
+  .look { flex-direction: row; align-items: center; gap: var(--gap-4); }
+  .look-time { flex: 1; }
+  .tl-names { width: 5.5rem; }
+  .told-who { width: 5.5rem; }
+}
+/* A phone on its side: the log beside the map, above the timeline. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .table[data-looking] { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 22rem; grid-template-areas: "bar bar" "map side" "map foot"; }
+  .table[data-looking] .side { display: flex; border-top: 0; border-left: 1px solid var(--line); overflow: hidden; padding: var(--gap-2); }
+  .table[data-looking] .courts { display: none; }
+  .table[data-looking] .foot { overflow: visible; }
+  .table[data-looking] .story { display: block; flex: 1; max-height: none; }
+  .table[data-looking] .prompt { display: none; }
+  .look { flex-direction: column; align-items: stretch; gap: var(--gap-2); }
+  .look-log { display: none; }
+}
