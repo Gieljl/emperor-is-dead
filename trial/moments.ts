@@ -12,16 +12,16 @@ function played(saved: Saved, stop: (s: GameState) => boolean): Saved {
   let s = newGame(saved.names.length, saved.seed);
   const moves: Move[] = [];
   while (!s.result && !(s.turn === 0 && stop(s))) {
-    const move = chooseMove(s, "normal", random);
+    const move = chooseMove(s, "hard", random);
     moves.push(move);
     s = applyMove(s, move);
   }
   return { ...saved, moves };
 }
 
-const alone = (level: Level, seed: number): Saved => ({ v: 1, names: ["You", "Computer"], computers: [null, level], seed, moves: [] });
+const alone = (level: Level, seed: number): Saved => ({ v: 1, names: ["Player 1", "Computer"], computers: [null, level], seed, moves: [] });
 const people = (seed: number): Saved => ({ v: 1, names: ["Ada", "Bram", "Cato"], computers: [null, null, null], seed, moves: [] });
-const teams = (level: Level, seed: number): Saved => ({ v: 1, names: ["You", "Computer 2", "Dara", "Computer 4"], computers: [null, level, null, level], seed, moves: [] });
+const teams = (level: Level, seed: number): Saved => ({ v: 1, names: ["Ada", "Computer 2", "Cato", "Computer 4"], computers: [null, level, null, level], seed, moves: [] });
 
 export const MOMENTS: Record<string, (level: Level, seed: number) => Saved | null> = {
   /** The start screen. */
