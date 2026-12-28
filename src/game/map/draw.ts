@@ -53,9 +53,34 @@ export const LANDING: Point[] = [
 ];
 /** The outline of the landing rock as points. */
 export const landingRock = (): Point[] => rock;
-/** The box round the rock: only inside it is a point looked at more closely. */
-const rockBox = [Math.min(...rock.map((p) => p[0])), Math.min(...rock.map((p) => p[1])), Math.max(...rock.map((p) => p[0])), Math.max(...rock.map((p) => p[1]))] as const;
-const onRock = (x: number, y: number) => x >= rockBox[0] && y >= rockBox[1] && x <= rockBox[2] && y <= rockBox[3] && inside([x, y], rock);
+/**
+ * The store: a second rock, in the sand off the north-east coast, where the followers wait that no region and no
+ * court has. It is land of its own, drawn as the landing rock is.
+ */
+const store = raggedRing(
+  [
+    [716, -150],
+    [742, -236],
+    [900, -250],
+    [1076, -242],
+    [1152, -176],
+    [1142, -78],
+    [1016, -44],
+    [826, -48],
+    [730, -72],
+  ],
+  307,
+);
+/** Where the followers of the store lie: its name, the first of the first row, how far to the next and to the next row, and how wide a row is. */
+export const STORE = { name: [934, -208] as Point, first: [776, -172] as Point, step: 46, rows: 50, wide: 322 };
+/** The box round a rock: only inside it is a point looked at more closely. */
+const boxOf = (ring: Point[]) => [Math.min(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[1]))] as const;
+/** The rocks off the coast, each with its name in the drawing, its box and the hills of its lines. */
+const ROCKS = [
+  { id: "rock", ring: rock, box: boxOf(rock), seed: 61 },
+  { id: "store", ring: store, box: boxOf(store), seed: 83 },
+];
+const onRock = (x: number, y: number) => ROCKS.some(({ ring, box }) => x >= box[0] && y >= box[1] && x <= box[2] && y <= box[3] && inside([x, y], ring));
 const STONE = { light: "#5d6b78", dark: "#36424e" };
 
 /** The outline of a region, for the screen to light up and to tap. */
@@ -76,13 +101,13 @@ function land(r: RegionId): string {
   return `<g clip-path="url(#in-${r})"><path d="${regionPath(r)}" fill="url(#ground-${r})"/><path d="${d}" fill="none" stroke="${NIGHT}" stroke-width="1.5" opacity=".3"/></g>`;
 }
 
-/** The landing rock, drawn as a region is: its own lines of height on stone. */
-function stone(): string {
-  const rough = hills(150, 61);
-  const height = (x: number, y: number) => rough(x, y) * 9 + distance([x, y], rock) / 10;
-  const d = contours(height, rockBox, 6).map((l) => flowing(l.points)).join("");
-  const edge = pathOf(rock);
-  return `<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="15" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round"/><g clip-path="url(#in-rock)"><path d="${edge}" fill="url(#ground-rock)"/><path d="${d}" fill="none" stroke="${NIGHT}" stroke-width="1.5" opacity=".35"/></g>`;
+/** A rock off the coast, drawn as a region is: its own lines of height on stone. */
+function stone({ id, ring, box, seed }: (typeof ROCKS)[number]): string {
+  const rough = hills(150, seed);
+  const height = (x: number, y: number) => rough(x, y) * 9 + distance([x, y], ring) / 10;
+  const d = contours(height, box, 6).map((l) => flowing(l.points)).join("");
+  const edge = pathOf(ring);
+  return `<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="15" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round"/><g clip-path="url(#in-${id})"><path d="${edge}" fill="url(#ground-rock)"/><path d="${d}" fill="none" stroke="${NIGHT}" stroke-width="1.5" opacity=".35"/></g>`;
 }
 
 /** How far the open sand is drawn past the map, for a screen that shows more than the map. */
@@ -100,7 +125,7 @@ function desert(): string {
   };
   const toRock = (x: number, y: number) => {
     let least = Infinity;
-    for (const [a, b] of rock) least = Math.min(least, (a - x) ** 2 + (b - y) ** 2);
+    for (const { ring } of ROCKS) for (const [a, b] of ring) least = Math.min(least, (a - x) ** 2 + (b - y) ** 2);
     return Math.sqrt(least);
   };
   const off = (x: number, y: number) => {
@@ -124,13 +149,13 @@ export const PIECE: Record<Faction, string> = {
 // The land never changes, so it is drawn once.
 let ground = "";
 const drawGround = () => {
-  const gradients = REGIONS.map((r) => `<linearGradient id="ground-${r}" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="${GROUND[r].light}"/><stop offset="1" stop-color="${GROUND[r].dark}"/></linearGradient><clipPath id="in-${r}"><path d="${regionPath(r)}"/></clipPath>`).join("") + `<linearGradient id="ground-rock" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="${STONE.light}"/><stop offset="1" stop-color="${STONE.dark}"/></linearGradient><clipPath id="in-rock"><path d="${pathOf(rock)}"/></clipPath>`;
+  const gradients = REGIONS.map((r) => `<linearGradient id="ground-${r}" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="${GROUND[r].light}"/><stop offset="1" stop-color="${GROUND[r].dark}"/></linearGradient><clipPath id="in-${r}"><path d="${regionPath(r)}"/></clipPath>`).join("") + `<linearGradient id="ground-rock" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="${STONE.light}"/><stop offset="1" stop-color="${STONE.dark}"/></linearGradient>${ROCKS.map(({ id, ring }) => `<clipPath id="in-${id}"><path d="${pathOf(ring)}"/></clipPath>`).join("")}`;
   const borders = Object.entries(ARRAKIS.lines)
     .filter(([, l]) => !l.coast)
     .map(([name]) => pathOf(lines[name], false))
     .join("");
   const edge = pathOf(coast);
-  return `<defs>${gradients}</defs>${desert()}<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="19" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="11" stroke-linejoin="round"/>${REGIONS.map(land).join("")}<path d="${borders}" fill="none" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>${stone()}`;
+  return `<defs>${gradients}</defs>${desert()}<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="19" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="11" stroke-linejoin="round"/>${REGIONS.map(land).join("")}<path d="${borders}" fill="none" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>${ROCKS.map(stone).join("")}`;
 };
 
 /** The land as SVG markup, to put inside an <svg> with the map's size as its viewBox. */

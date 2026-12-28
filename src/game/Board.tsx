@@ -2,7 +2,7 @@ import * as React from "react";
 import { FACTIONS, Faction, REGIONS } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
-import { GROUND, LANDING, NIGHT, PALE, PIECE, groundMarkup, regionPath } from "./map/draw";
+import { GROUND, LANDING, NIGHT, PALE, PIECE, STORE, groundMarkup, regionPath } from "./map/draw";
 import { STEP } from "./map/places";
 import { Block, SLANT } from "./pieces";
 import { Scene, between, laidOut, moved } from "./play/scene";
@@ -11,7 +11,7 @@ import { Theme } from "./themes/theme";
 
 /** Beside the map, left and right, lie the cards of the power struggles: this much room for them. */
 const BESIDE = 175;
-/** Above the map lies the supply: this much room for it. */
+/** Above the map is open sand, with the rock of the supply off the north-east coast: this much room for it. */
 const ABOVE = 260;
 /** Under the map the table is bare: a card taken up rises over it, and not over the land. */
 const BELOW = 130;
@@ -219,47 +219,31 @@ function Fresh({ name, children }: { name: string | undefined; children: React.R
   return <g className={first}>{children}</g>;
 }
 
-/** In the supply the followers of a faction lie in rows of six, a next row once one is full: the tray is about as wide as the map. */
-const ROW = 6;
-/** From one follower to the next in a row, and from row to row: a clear gap between two pieces. */
-const LIE = 52;
-const ROWS_APART = 50;
-/** Between the followers and the edge of their part of the tray, which is as much as lies between two of them and more. */
-const INSIDE = 30;
-/** Half a piece, to the side and up and down. */
-const HALF = 20;
-
 /**
- * The supply: a tray above the map with the followers no region and no court has, each faction in its own part.
- * Those a card places are taken from here, the last one first.
+ * The supply: a rock of its own off the north-east coast (the store in draw.ts), with the followers no region and
+ * no court has, a row for each faction. Those a card places are taken from here, the last one first.
  */
 function SupplyTray({ theme, count }: { theme: Theme; count: (f: Faction) => number }) {
-  const [w] = ARRAKIS.size;
-  const part = (ROW - 1) * LIE + 2 * (HALF + INSIDE);
-  const [wide, high] = [part * FACTIONS.length, 2 * ROWS_APART + 2 * (HALF + INSIDE)];
-  const [left, top] = [(w - wide) / 2, -ABOVE + 40];
+  const [x0, y0] = STORE.first;
   return (
     <g aria-label="The supply" data-supply-tray>
-      <text x={left + 6} y={top - 12} className="tray-name">
+      <text x={STORE.name[0]} y={STORE.name[1]} className="round-name">
         Supply
       </text>
-      <rect x={left + 3} y={top + 5} width={wide} height={high} rx="16" fill="#0b1014" fillOpacity=".45" />
-      <rect x={left} y={top} width={wide} height={high} rx="16" fill="#212e3a" stroke={PALE} strokeWidth="2.4" />
       {FACTIONS.map((f, i) => {
         const n = Math.max(0, count(f));
-        const rows = Math.max(1, Math.ceil(n / ROW));
-        /** Where the kth follower lies: the rows stand in the middle of the tray. */
-        const place = (k: number) => [left + part * i + (part - (ROW - 1) * LIE) / 2 + (k % ROW) * LIE, top + high / 2 + (Math.floor(k / ROW) - (rows - 1) / 2) * ROWS_APART];
+        // A row that is fuller than it is wide lies closer together, and still within the rock.
+        const step = Math.min(STORE.step, STORE.wide / Math.max(1, n));
+        const place = (k: number) => [x0 + k * step, y0 + i * STORE.rows];
         return (
           <g key={f} role="img" aria-label={`${n} ${theme.factions[f].name}`} data-supply={f} data-n={n}>
-            {i > 0 && <path d={`M${left + part * i} ${top + 16}V${top + high - 16}`} stroke={PALE} strokeWidth="2" opacity=".25" />}
             {Array.from({ length: n }, (_, k) => (
               <g key={k} transform={`translate(${place(k).join(" ")})`}>
                 <Block theme={theme} faction={f} />
               </g>
             ))}
             {/* Where the last one was taken from: a follower on its way to a card starts here. */}
-            <circle cx={place(n % (3 * ROW))[0]} cy={place(n % (3 * ROW))[1]} r="18" fill="none" data-supply-from={f} />
+            <circle cx={place(n)[0]} cy={place(n)[1]} r="18" fill="none" data-supply-from={f} />
           </g>
         );
       })}
