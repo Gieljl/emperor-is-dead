@@ -59,7 +59,6 @@
   --card-edge: -2px 0 5px rgba(0, 0, 0, 0.35);
   --lay-open: rgba(247, 232, 196, 0.16);
   --lay-chosen: rgba(247, 232, 196, 0.45);
-  --lay-left: rgba(11, 16, 20, 0.35);
   /* The pile of played cards beside a court: a card, the tab with its number, and the cards under the top one. */
   --pile-w: 34px;
   --pile-h: 48px;
