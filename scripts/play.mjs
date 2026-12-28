@@ -242,6 +242,9 @@ async function cards(browser, screen) {
   if (shots) await page.waitForTimeout(260), await shot("to-the-map");
   await page.waitForTimeout(700);
   await shot("one-placed");
+  // The follower that went to the map left nothing on the card.
+  const left = await page.locator("[data-gone]").evaluateAll((list) => list.map((g) => getComputedStyle(g).visibility));
+  if (left.length !== 1 || left[0] !== "hidden") throw new Error(`${screen.name}: a follower that went to the map left something on the card`);
   // Back: it lies on the card again.
   await page.locator("[data-back]").click();
   if ((await page.locator("[data-tray]").count()) !== lying) throw new Error(`${screen.name}: Back did not put the follower on the card again`);
