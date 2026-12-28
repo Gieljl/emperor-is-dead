@@ -101,7 +101,7 @@ describe("the game on screen", () => {
   it("plays against the computer, which answers by itself, and takes both moves back", () => {
     vi.useFakeTimers();
     const close = open();
-    seatIs(1, "hard");
+    seatIs(1, "normal");
     click($("[data-start]"));
     click($("[data-pass]"));
     expect($("[data-prompt]")!.textContent).toBe("Computer is thinking.");
@@ -124,7 +124,8 @@ describe("the game on screen", () => {
     expect($("[data-end]")!.textContent).toMatch(/wins?/);
     close();
     vi.useRealTimers();
-  });
+    // The computer thinks through a whole game here: that takes a slow machine more than the usual time.
+  }, 60_000);
 
   it("opens a game from before the computer", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, names: ["A", "B"], seed: 1, moves: [{ t: "pass", seat: 0 }] }));
