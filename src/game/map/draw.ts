@@ -53,6 +53,9 @@ export const LANDING: Point[] = [
 ];
 /** The outline of the landing rock as points. */
 export const landingRock = (): Point[] => rock;
+/** The box round the rock: only inside it is a point looked at more closely. */
+const rockBox = [Math.min(...rock.map((p) => p[0])), Math.min(...rock.map((p) => p[1])), Math.max(...rock.map((p) => p[0])), Math.max(...rock.map((p) => p[1]))] as const;
+const onRock = (x: number, y: number) => x >= rockBox[0] && y >= rockBox[1] && x <= rockBox[2] && y <= rockBox[3] && inside([x, y], rock);
 const STONE = { light: "#5d6b78", dark: "#36424e" };
 
 /** The outline of a region, for the screen to light up and to tap. */
@@ -76,9 +79,8 @@ function land(r: RegionId): string {
 /** The landing rock, drawn as a region is: its own lines of height on stone. */
 function stone(): string {
   const rough = hills(150, 61);
-  const [xs, ys] = [rock.map((p) => p[0]), rock.map((p) => p[1])];
   const height = (x: number, y: number) => rough(x, y) * 9 + distance([x, y], rock) / 10;
-  const d = contours(height, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], 6).map((l) => flowing(l.points)).join("");
+  const d = contours(height, rockBox, 6).map((l) => flowing(l.points)).join("");
   const edge = pathOf(rock);
   return `<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="15" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round"/><g clip-path="url(#in-rock)"><path d="${edge}" fill="url(#ground-rock)"/><path d="${d}" fill="none" stroke="${NIGHT}" stroke-width="1.5" opacity=".35"/></g>`;
 }
@@ -96,11 +98,16 @@ function desert(): string {
     for (let i = 0; i < coast.length; i += each) least = Math.min(least, (coast[i][0] - x) ** 2 + (coast[i][1] - y) ** 2);
     return Math.sqrt(least);
   };
+  const toRock = (x: number, y: number) => {
+    let least = Infinity;
+    for (const [a, b] of rock) least = Math.min(least, (a - x) ** 2 + (b - y) ** 2);
+    return Math.sqrt(least);
+  };
   const off = (x: number, y: number) => {
     const about = near(x, y, 4);
-    return Math.min(distance([x, y], rock), about > 200 ? about : near(x, y, 1));
+    return Math.min(toRock(x, y), about > 200 ? about : near(x, y, 1));
   };
-  const away = (x: number, y: number) => ((x >= 0 && y >= 0 && x <= w && y <= h && inside([x, y], coast)) || inside([x, y], rock) ? 0 : off(x, y) / 15 + rough(x, y) * 1.6);
+  const away = (x: number, y: number) => ((x >= 0 && y >= 0 && x <= w && y <= h && inside([x, y], coast)) || onRock(x, y) ? 0 : off(x, y) / 15 + rough(x, y) * 1.6);
   const byLevel = new Map<number, string>();
   for (const { level, points } of contours(away, [-BEYOND, -BEYOND, w + BEYOND, h + BEYOND], 10)) if (level > 0) byLevel.set(level, (byLevel.get(level) ?? "") + flowing(points));
   const waves = [...byLevel].map(([level, d]) => `<path d="${d}" opacity="${Math.max(0.14, 0.8 - level * 0.035).toFixed(2)}"/>`).join("");

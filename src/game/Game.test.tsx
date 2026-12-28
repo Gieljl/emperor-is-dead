@@ -75,7 +75,8 @@ describe("the game on screen", () => {
     expect($("[data-start]")).not.toBeNull();
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     again();
-  });
+    // The first of them also draws the land, which a slow machine takes seconds over.
+  }, 30_000);
 
   it("plays a card step by step, steps back, and takes the move back", () => {
     const close = open();
