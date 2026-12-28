@@ -91,10 +91,20 @@ async function play(browser, screen) {
       const tap = any(offered);
       // A region is tapped on its name: the middle of its outline may lie outside it.
       const region = await tap.getAttribute("data-region");
-      const box = await (region ? page.locator(`[data-name="${region}"]`) : tap).boundingBox();
+      const target = region ? page.locator(`[data-name="${region}"]`) : tap;
       // The card taken up and the buttons beside it lie over the foot of the map: nothing that is offered may lie under them.
-      const at = [box.x + box.width / 2, box.y + box.height / 2];
-      if (!(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".board"), at))) throw new Error(`${screen.name}: ${region ?? (await tap.getAttribute("data-piece"))} is offered and cannot be tapped: something lies over it`);
+      // Its place is looked up and tested in one go, once more after a moment if the screen was still settling.
+      const look = () =>
+        target.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+          const top = document.elementFromPoint(x, y);
+          return { at: [x, y], over: top?.closest(".board") ? "" : `${top?.tagName} ${top?.className} at ${Math.round(x)},${Math.round(y)}` };
+        });
+      let seen = await look();
+      if (seen.over) await page.waitForTimeout(400), (seen = await look());
+      if (seen.over) throw new Error(`${screen.name}: ${region ?? (await tap.getAttribute("data-piece"))} is offered and cannot be tapped: over it lies ${seen.over}`);
+      const at = seen.at;
       await page.mouse.click(...at);
       // A piece on its way from the card to the map.
       if (shots && moves === 3 && taps === 0) await page.waitForTimeout(220), await shot("3b-on-its-way");
