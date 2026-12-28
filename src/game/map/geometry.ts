@@ -40,6 +40,12 @@ export function linesOf(plan: Plan): Record<string, Point[]> {
   );
 }
 
+/** A closed shape with a ragged edge, through the points given: a rock that stands apart from the land. */
+export function raggedRing(stops: Point[], seed: number): Point[] {
+  const rng = makeRng(seed);
+  return stops.flatMap((p, i) => ragged(p, stops[(i + 1) % stops.length], 0.26, rng));
+}
+
 /** Joins lines into one closed shape. */
 export function outline(lines: Record<string, Point[]>, names: string[]): Point[] {
   return names.flatMap((n) => (n.startsWith("-") ? [...lines[n.slice(1)]].reverse() : lines[n]).slice(0, -1));
