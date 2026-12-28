@@ -58,25 +58,48 @@ function follow(stopAt = Infinity) {
 describe("the tutorial on screen", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.useFakeTimers();
     pace.settle = 0;
     tempo.card = 0;
   });
   afterEach(() => vi.useRealTimers());
 
-  it("is the main button for someone new, and a plain one after a lesson", () => {
+  it("is the main button of the homepage for someone new, and a plain one after a lesson", () => {
     let close = open();
     expect($("[data-learn]")!.className).toContain("btn-main");
     expect(all(".btn-main")).toHaveLength(1);
+    expect($("[data-lessons]")).toBeNull();
     close();
     localStorage.setItem("emperor:lessons", JSON.stringify(["first"]));
     close = open();
     expect($("[data-learn]")).toBeNull();
-    expect($("[data-start]")!.className).toContain("btn-main");
+    expect($("[data-play]")!.className).toContain("btn-main");
     click($("[data-lessons]"));
     expect(all("[data-lesson]").map((el) => el.textContent)).toEqual(["1. Your first turns", "2. The end of a game"]);
     click($('[data-lesson="end"]'));
     expect(stored().tutorial).toEqual({ lesson: "end", step: 0, v: LESSONS_VERSION });
+    expect($(".table")!.getAttribute("data-lesson")).toBe("end");
+    close();
+  });
+
+  it("is found where games start too, and says so when a lesson would replace a game", () => {
+    const close = open();
+    click($("[data-play]"));
+    click($("[data-lessons]"));
+    expect($(".popup")!.textContent).not.toContain("replaces");
+    click($(".popup [aria-label=Close]"));
+    click($("[data-start]"));
+    click($("[data-menu]"));
+    click($("[data-leave]"));
+    // The game waits among the games in progress; a lesson would take its place.
+    click($("[data-lessons]"));
+    expect($(".popup")!.textContent).toContain("A lesson replaces your game in progress on this device.");
+    click($('[data-lesson="first"]'));
+    click($("[data-menu]"));
+    expect($("[data-leave]")).toBeNull();
+    click($("[data-end-game]"));
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     close();
   });
 

@@ -1,30 +1,35 @@
 import * as React from "react";
 import { chooseMove } from "./ai/ai";
 import { BOARD_ASPECT, Board } from "./Board";
+import { isStandalone } from "./device";
 import { CardFace, From, Pile, RisenCard, Tray } from "./Cards";
 import { CardId, FACTIONS, Faction } from "./engine/data";
 import { GameState, Move, Seat, Summon, afterEffect, applyMove, contested, summonsOf, teamsOf } from "./engine/engine";
 import { Log, LookBack, View, loadView, storeView } from "./History";
 import { Modal } from "./Modal";
 import { NewVersion } from "./NewVersion";
-import { Chat, Handover, Invite, Join, Lobby, TimeLeft, listed, useOnlineGame } from "./Online";
-import { MatchView, OnlineEntry, findGame, gameInAddress, inviteInAddress, lastChat, nameOf, seatInAddress, takeSeat, tidyInvite } from "./online";
+import { AddToHome } from "./AddToHome";
+import { Camp, CampTab, deviceGame } from "./Camp";
+import { Home } from "./Home";
+import { Chat, Handover, Invite, Join, TimeLeft, listed, useOnlineGame } from "./Online";
+import { MatchView, OnlineEntry, findGame, listGames, gameInAddress, inviteInAddress, lastChat, nameOf, playerName, seatInAddress, takeSeat, tidyInvite } from "./online";
 import { News } from "./News";
 import { PieceIcon, Sign, Woods } from "./pieces";
 import { Pick, nextPicks, onCard, placedBy, previewOf, putTogether, samePick, waysOf } from "./play/picks";
 import { storyOf } from "./play/story";
-import { Rulebook } from "./Rulebook";
+import { Chapter, Rulebook } from "./Rulebook";
+import { Settings } from "./Settings";
 import { Saved, loadSaved, replay, storeSaved } from "./saved";
-import { Setup } from "./Setup";
+import { still } from "./settings";
 import { leaderText, promptText, resultText, struggleText } from "./text";
 import { Theme } from "./themes/theme";
 import { Guide } from "./tutorial/Guide";
-import { afterMove, goToStep, lessonOf, markDone, playOn, startLesson, stepBefore, tapOf, wordsOf } from "./tutorial/lessons";
+import { LESSONS, LESSON_IDS, LessonId, afterMove, goToStep, lessonOf, lessonsDone, markDone, playOn, startLesson, stepBefore, tapOf, wordsOf } from "./tutorial/lessons";
 import { Spotlight } from "./tutorial/Spotlight";
 import { ZoomPan } from "./ZoomPan";
 
-/** What is on screen instead of the game on this device: the online games, an invite, or one online game. */
-type Online = null | { at: "lobby" } | { at: "join"; id: string; invite: string } | { at: "take"; id: string; key: string } | { at: "game"; entry: OnlineEntry };
+/** What is on screen instead of the game on this device: an invite, a seat to take over, or one online game. */
+type Online = null | { at: "join"; id: string; invite: string } | { at: "take"; id: string; key: string } | { at: "game"; entry: OnlineEntry };
 
 /**
  * The address this page was opened with can name a game: a seat to take over
@@ -42,41 +47,116 @@ const opened = (): Online => {
   return mine ? { at: "game", entry: mine } : { at: "join", ...invite };
 };
 
+/** Where the player is: the homepage, the start of every game, or the game on this device. */
+type Screen = "home" | "camp" | "table";
+/** A page that is loaded again in the middle of a game opens in that game: this tab remembers it. */
+const AT_KEY = "emperor:at";
+const wasAt = (): string | null => {
+  try {
+    return sessionStorage.getItem(AT_KEY);
+  } catch {
+    return null;
+  }
+};
+const noteAt = (screen: Screen) => {
+  try {
+    sessionStorage.setItem(AT_KEY, screen);
+  } catch {
+    /* no storage: the page opens at its start */
+  }
+};
+
+/** What the trial version opens instead of the homepage. */
+export interface Opening {
+  screen?: Screen;
+  tab?: CampTab;
+  popup?: "rules" | "settings";
+  chapter?: Chapter;
+}
+
 /**
- * The whole game. It opens the game kept on this device, and keeps it there. The trial
- * version gives `start`, a game to open instead (null for the start screen), and keeps nothing.
+ * The whole game: the homepage, the start of every game, and the table. A game on this device is kept there.
+ * The trial version gives `start`, a game to open instead (null for none), and keeps nothing.
  */
-export function Game({ theme, start }: { theme: Theme; start?: Saved | null }) {
+export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | null; opening?: Opening }) {
   const keep = start === undefined;
   const [saved, setSaved] = React.useState<Saved | null>(() => (keep ? loadSaved() : start));
-  const [rules, setRules] = React.useState(false);
+  const [popup, setPopup] = React.useState<null | "rules" | "settings" | "install" | "lessons">(opening?.popup ?? null);
   const [online, setOnline] = React.useState<Online>(() => (keep ? opened() : null));
+  // The app on the Home Screen opens where games start; the site opens on its homepage.
+  const [screen, setScreen] = React.useState<Screen>(() => opening?.screen ?? (!keep ? (saved ? "table" : "home") : saved && wasAt() === "table" ? "table" : wasAt() === "camp" || isStandalone() ? "camp" : "home"));
+  const [tab, setTab] = React.useState<CampTab | null>(opening?.tab ?? null);
   React.useEffect(() => {
     if (keep) storeSaved(saved);
   }, [keep, saved]);
   React.useEffect(() => {
+    if (keep) noteAt(screen);
+  }, [keep, screen]);
+  React.useEffect(() => {
     if (keep) tidyInvite();
   }, [keep]);
-  const onRules = () => setRules(true);
-  const lobby = () => setOnline({ at: "lobby" });
+  const onRules = () => setPopup("rules");
+  const onSettings = () => setPopup("settings");
+  const onLessons = () => setPopup("lessons");
+  /** A lesson is a game on this device: it starts on the table at once. */
+  const learn = (id: LessonId) => (setPopup(null), setOnline(null), setSaved(startLesson(id, playerName() || "Player 1")), setScreen("table"));
+  const camp = (to: CampTab | null = null) => (setTab(to), setOnline(null), setScreen("camp"));
   const open = (entry: OnlineEntry) => setOnline({ at: "game", entry });
+  /** What goes on, for the homepage: the game on this device, or the online games. */
+  const games = keep ? listGames().filter((g) => !g.gone && g.status !== "over") : [];
+  const kept = saved ? deviceGame(theme, saved) : null;
+  const going = kept && !kept.over ? `${kept.title}. ${kept.standing}` : games.length ? `${games.length} ${games.length > 1 ? "games" : "game"} online` : null;
   return (
     <>
       <Woods theme={theme} />
       {online?.at === "game" ? (
-        <OnlineGame key={online.entry.id} theme={theme} entry={online.entry} onLeave={lobby} onOpen={open} onRules={onRules} />
+        <OnlineGame key={online.entry.id} theme={theme} entry={online.entry} onLeave={() => camp("games")} onOpen={open} onRules={onRules} onSettings={onSettings} />
       ) : online?.at === "take" ? (
-        <Take id={online.id} seatKey={online.key} onOpen={open} onBack={() => setOnline(null)} />
+        <Take id={online.id} seatKey={online.key} onOpen={open} onBack={() => camp()} />
       ) : online?.at === "join" ? (
-        <Join theme={theme} id={online.id} invite={online.invite} onOpen={open} onBack={() => setOnline(null)} />
-      ) : online?.at === "lobby" ? (
-        <Lobby onOpen={open} onJoin={(id, invite) => setOnline(findGame(id) ? { at: "game", entry: findGame(id)! } : { at: "join", id, invite })} onBack={() => setOnline(null)} />
-      ) : saved ? (
-        <Table theme={theme} saved={saved} onChange={setSaved} onRules={onRules} onOnline={lobby} />
+        <Join theme={theme} id={online.id} invite={online.invite} onOpen={open} onBack={() => camp()} />
+      ) : screen === "table" && saved ? (
+        <Table theme={theme} saved={saved} onChange={(next) => (setSaved(next), next || camp("device"))} onRules={onRules} onSettings={onSettings} onCamp={() => camp("games")} />
+      ) : screen === "home" ? (
+        <Home theme={theme} going={going} onPlay={() => camp()} onContinue={() => (kept && !kept.over ? setScreen("table") : camp("games"))} onLearn={lessonsDone().length ? null : () => learn("first")} onLessons={onLessons} onRules={onRules} onSettings={onSettings} onInstall={() => setPopup("install")} />
       ) : (
-        <Setup theme={theme} onStart={setSaved} onRules={onRules} onOnline={lobby} onOpen={open} />
+        <Camp
+          key={tab}
+          theme={theme}
+          saved={saved}
+          first={tab}
+          onResume={() => setScreen("table")}
+          onStart={(game) => (setSaved(game), setScreen("table"))}
+          onOpen={open}
+          onJoin={(id, invite) => setOnline(findGame(id) ? { at: "game", entry: findGame(id)! } : { at: "join", id, invite })}
+          onLessons={onLessons}
+          onRules={onRules}
+          onSettings={onSettings}
+          onHome={() => setScreen("home")}
+        />
       )}
-      {rules && <Rulebook theme={theme} onClose={() => setRules(false)} />}
+      {popup === "rules" && <Rulebook theme={theme} first={opening?.chapter} onClose={() => setPopup(null)} />}
+      {popup === "settings" && <Settings onInstall={() => setPopup("install")} onClose={() => setPopup(null)} />}
+      {popup === "lessons" && (
+        <Modal title="Tutorial" onClose={() => setPopup(null)}>
+          <ol className="lessons">
+            {LESSON_IDS.map((id, i) => (
+              <li key={id}>
+                <button className="btn" onClick={() => learn(id)} data-lesson={id}>
+                  {i + 1}. {LESSONS[id].name}
+                </button>
+                <p className="note">{LESSONS[id].about}</p>
+              </li>
+            ))}
+          </ol>
+          {kept && !kept.over && !saved?.tutorial && <p className="note">A lesson replaces your game in progress on this device.</p>}
+        </Modal>
+      )}
+      {popup === "install" && (
+        <Modal title="Add to Home Screen" onClose={() => setPopup(null)} wide>
+          <AddToHome theme={theme} />
+        </Modal>
+      )}
       <NewVersion />
     </>
   );
@@ -142,7 +222,7 @@ function Take({ id, seatKey, onOpen, onBack }: { id: string; seatKey: string; on
     return () => void (on = false);
   }, [id, seatKey]);
   return (
-    <main className="setup" data-take>
+    <main className="page" data-take>
       <p className={error ? "trouble" : "note"} role={error ? "alert" : undefined}>
         {error ?? "Fetching the game."}
       </p>
@@ -154,7 +234,7 @@ function Take({ id, seatKey, onOpen, onBack }: { id: string; seatKey: string; on
 }
 
 /** An online game: the invite while it waits for a friend, then the table. */
-function OnlineGame({ theme, entry, onLeave, onOpen, onRules }: { theme: Theme; entry: OnlineEntry; onLeave: () => void; onOpen: (entry: OnlineEntry) => void; onRules: () => void }) {
+function OnlineGame({ theme, entry, onLeave, onOpen, onRules, onSettings }: { theme: Theme; entry: OnlineEntry; onLeave: () => void; onOpen: (entry: OnlineEntry) => void; onRules: () => void; onSettings: () => void }) {
   const game = useOnlineGame(entry);
   const [panel, setPanel] = React.useState<null | "chat" | "handover">(null);
   const [seen, setSeen] = React.useState(() => findGame(entry.id)?.chatSeen ?? 0);
@@ -162,7 +242,7 @@ function OnlineGame({ theme, entry, onLeave, onOpen, onRules }: { theme: Theme; 
   const saved = React.useMemo<Saved | null>(() => view && { v: 1, names: view.names.map((_, i) => nameOf(view.names, i)), seed: view.seed, moves: view.moves }, [view]);
   if (game.gone)
     return (
-      <main className="setup" data-gone>
+      <main className="page" data-gone>
         <h1>This game is gone</h1>
         <p>{game.gone}</p>
         <button className="btn btn-main" onClick={onLeave}>
@@ -172,7 +252,7 @@ function OnlineGame({ theme, entry, onLeave, onOpen, onRules }: { theme: Theme; 
     );
   if (!view || !saved)
     return (
-      <main className="setup" data-loading>
+      <main className="page" data-loading>
         <p className="note">{game.trouble ?? "Fetching the game."}</p>
         <button className="btn" onClick={onLeave}>
           Back
@@ -190,14 +270,14 @@ function OnlineGame({ theme, entry, onLeave, onOpen, onRules }: { theme: Theme; 
   };
   return (
     <>
-      <Table theme={theme} saved={saved} onChange={() => undefined} onRules={onRules} online={seat} />
+      <Table theme={theme} saved={saved} onChange={() => undefined} onRules={onRules} onSettings={onSettings} online={seat} />
       {panel === "chat" && <Chat view={view} names={saved.names} busy={game.busy} onSay={game.say} onClose={() => (setSeen(lastChat(view)), setPanel(null))} />}
       {panel === "handover" && <Handover entry={entry} onClose={() => setPanel(null)} />}
     </>
   );
 }
 
-function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void; onOnline?: () => void; online?: OnlineSeat }) {
+function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void; onSettings: () => void; /** On this device: back to where games start. The game waits there. */ onCamp?: () => void; online?: OnlineSeat }) {
   const states = React.useMemo(() => replay(saved), [saved]);
   const live = states.at(-1)!;
   const names = saved.names;
@@ -239,8 +319,7 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
 
   /** A region was decided: the map shows it first, unless the player wants no movement. */
   const showStruggle = () => {
-    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setPopup(pace.settle > 0 && !still ? "settle" : "struggle");
+    setPopup(pace.settle > 0 && !still() ? "settle" : "struggle");
   };
   const commit = (m: Move) => {
     if (online) {
@@ -477,7 +556,7 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
           // The end of a lesson's game: the guide tells how it ended, and has the way on.
           <div className="play play-guide">{guide}</div>
         ) : over && !looking ? (
-          <End theme={theme} state={live} names={names} ended={online?.ended ?? null} again={online ? online.rematch.text : "New game"} onNew={online ? online.rematch.go : () => onChange(null)} onLeave={online?.leave} busy={online?.busy} onBack={lookBack} />
+          <End theme={theme} state={live} names={names} ended={online?.ended ?? null} again={online ? online.rematch.text : "New game"} onNew={online ? online.rematch.go : () => onChange(null)} onLeave={online ? online.leave : onCamp} busy={online?.busy} onBack={lookBack} />
         ) : looking ? (
           <LookBack theme={theme} names={names} story={story} at={back} onGo={setBack} view={view} onLeave={() => setBack(null)} />
         ) : (
@@ -601,54 +680,54 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
       )}
       {popup === "menu" && (
         <Modal title={theme.title} onClose={() => setPopup(null)}>
-          <div className="menu">
-            <button className="btn" onClick={() => (setPopup(null), onRules())}>
-              How to play
+          <div className="menu" data-menu-items>
+            <button className="btn btn-sign" onClick={() => (setPopup(null), onRules())} data-rules>
+              <Sign name="book" /> Rulebook
+            </button>
+            <button className="btn btn-sign" onClick={() => (setPopup(null), onSettings())} data-settings>
+              <Sign name="gear" /> Settings
             </button>
             {!online && !lesson && (
-              <button
-                className="btn"
-                disabled={!saved.moves.some((m) => !saved.computers?.[m.seat])}
-                onClick={takeBack}
-              >
-                Take back the last move
+              <button className="btn btn-sign" disabled={!saved.moves.some((m) => !saved.computers?.[m.seat])} onClick={takeBack}>
+                <Sign name="undo" /> Take back the last move
               </button>
             )}
             {lesson && (
-              <button className="btn" onClick={() => toStep(0)} disabled={lesson.index === 0} data-lesson-again>
-                Start this lesson again
-              </button>
-            )}
-            {onOnline && (
-              <button className="btn" onClick={onOnline} data-online>
-                Play online
+              <button className="btn btn-sign" onClick={() => toStep(0)} disabled={lesson.index === 0} data-lesson-again>
+                <Sign name="undo" /> Start this lesson again
               </button>
             )}
             {online && (
-              <button className="btn" onClick={() => (setPopup(null), online.chat())} data-chat data-unread={online.unread ? "" : undefined}>
-                Chat{online.unread && <small> new</small>}
+              <button className="btn btn-sign" onClick={() => (setPopup(null), online.chat())} data-chat data-unread={online.unread ? "" : undefined}>
+                <Sign name="chat" /> Chat{online.unread && <small> new</small>}
               </button>
             )}
             {online && !over && !gaveUp && (
-              <button className="btn" onClick={() => (setPopup(null), online.handover())} data-handover>
-                Play on another device
-              </button>
-            )}
-            {online && (
-              <button className="btn" onClick={online.leave} data-leave>
-                Back to your games
+              <button className="btn btn-sign" onClick={() => (setPopup(null), online.handover())} data-handover>
+                <Sign name="handover" /> Play on another device
               </button>
             )}
             {online ? (
               !over && !gaveUp && (
-                <button className="btn btn-danger" onClick={() => setPopup("resign")} data-resign>
-                  Resign
+                <button className="btn btn-sign btn-danger" onClick={() => setPopup("resign")} data-resign>
+                  <Sign name="flag" /> Resign
                 </button>
               )
             ) : (
+              !lesson && (
+                <button className="btn btn-sign btn-danger" onClick={() => setPopup("leave")}>
+                  <Sign name="bin" /> End this game
+                </button>
+              )
+            )}
+            {lesson ? (
               // A lesson can be played again, so leaving it throws nothing away.
-              <button className={lesson ? "btn" : "btn btn-danger"} onClick={() => (lesson ? onChange(null) : setPopup("leave"))} data-end-game>
-                {lesson ? "Leave the tutorial" : "End this game"}
+              <button className="btn btn-sign" onClick={() => onChange(null)} data-end-game>
+                <Sign name="back" /> Leave the tutorial
+              </button>
+            ) : (
+              <button className="btn btn-sign" onClick={online ? online.leave : onCamp} data-leave>
+                <Sign name="back" /> Back to your games
               </button>
             )}
           </div>

@@ -22,6 +22,8 @@
   --text-l: 1.25rem;
   --text-xl: 1.75rem;
   --text-title: clamp(2.2rem, 9vw, 3.6rem);
+  /* The name of the game on the homepage, beside its logo. */
+  --text-home: clamp(1.75rem, 7.5vw, 2.6rem);
 
   --gap-1: 4px;
   --gap-2: 8px;
@@ -67,7 +69,11 @@
   --pile-tab: 16px;
   --corner-pile: 4px;
   --pile-under: 2px 2px 0 var(--card-dim);
-  /* The logo over the name at the start. */
+  /* A page of the start, the homepage on a wide screen, and a tab with its sign over its name. */
+  --page-w: 30rem;
+  --home-w: 64rem;
+  --tab-h: 56px;
+  /* The logo beside the name on the homepage. */
   --logo: 96px;
   --layer-tools: 5;
   /* The tutorial: its card over the hand, and the outline round what a step points at. */

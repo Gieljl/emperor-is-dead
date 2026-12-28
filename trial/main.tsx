@@ -15,13 +15,14 @@ import "@fontsource/josefin-sans/600.css";
 import "../src/style/tokens.css";
 import "../src/game/game.css";
 import "../src/game/tutorial/tutorial.css";
+import "../src/game/online.css";
 import "./trial.css";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { LEVELS, Level } from "../src/game/ai/ai";
 import { Game } from "../src/game/Game";
 import { DUNE } from "../src/game/themes/dune";
-import { MOMENTS } from "./moments";
+import { MOMENTS, OPENINGS } from "./moments";
 import { Views } from "./Views";
 
 const asked = new URLSearchParams(location.search);
@@ -37,10 +38,10 @@ document.documentElement.dataset.trial = at;
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {asked.has("alone") ? (
-      <Game theme={DUNE} start={moment(level, seed)} />
+      <Game theme={DUNE} start={moment(level, seed)} opening={OPENINGS[at]} />
     ) : (
       <Views first={param("view")}>
-        <Game theme={DUNE} start={moment(level, seed)} />
+        <Game theme={DUNE} start={moment(level, seed)} opening={OPENINGS[at]} />
       </Views>
     )}
   </React.StrictMode>,

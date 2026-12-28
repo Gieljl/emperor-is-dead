@@ -5,6 +5,7 @@ import { Level, chooseMove } from "../src/game/ai/ai";
 import { GameState, Move, applyMove, newGame } from "../src/game/engine/engine";
 import { nextPicks, waysOf } from "../src/game/play/picks";
 import { makeRng } from "../src/game/engine/rng";
+import type { Opening } from "../src/game/Game";
 import { Saved } from "../src/game/saved";
 import { LESSONS, LessonId, goToStep, movesBefore, startLesson } from "../src/game/tutorial/lessons";
 
@@ -40,8 +41,21 @@ function lesson(id: LessonId, step = 0): Saved {
 }
 
 export const MOMENTS: Record<string, (level: Level, seed: number) => Saved | null> = {
-  /** The start screen. */
+  /** The homepage, with nothing going on. */
+  home: () => null,
+  /** Where games start: a new game on this device. */
   start: () => null,
+  /** Where games start, with a game in progress on this device. */
+  games: (level, seed) => played(alone(level, seed), (s) => s.struggle >= 3),
+  /** The homepage with that game to go on with. */
+  continue: (level, seed) => played(alone(level, seed), (s) => s.struggle >= 3),
+  /** Settings, over the start. */
+  settings: () => null,
+  /** The rulebook, at its cards and at the buttons of the screen. */
+  rules: () => null,
+  buttons: () => null,
+  /** The menu of a game. */
+  menu: (level, seed) => played(alone(level, seed), (s) => s.struggle >= 3),
   /** Against the computer, before the first move. */
   first: (level, seed) => alone(level, seed),
   /** Against the computer, after the third power struggle. */
@@ -63,4 +77,15 @@ export const MOMENTS: Record<string, (level: Level, seed: number) => Saved | nul
   people: (_, seed) => played(people(seed), (s) => s.struggle >= 2),
   /** Four in two teams, people and computers, after the second struggle. */
   teams: (level, seed) => played(teams(level, seed), (s) => s.struggle >= 2),
+};
+
+/** What a moment opens that is no game: a page of the start, or a popup over it. The others open their game. */
+export const OPENINGS: Record<string, Opening> = {
+  home: { screen: "home" },
+  start: { screen: "camp", tab: "device" },
+  games: { screen: "camp", tab: "games" },
+  continue: { screen: "home" },
+  settings: { screen: "camp", tab: "device", popup: "settings" },
+  rules: { screen: "camp", tab: "device", popup: "rules", chapter: "cards" },
+  buttons: { screen: "camp", tab: "device", popup: "rules", chapter: "screen" },
 };

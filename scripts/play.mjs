@@ -30,6 +30,9 @@ const risen = (page) =>
     return on(card) && text.bottom <= card.getBoundingClientRect().bottom && [...document.querySelectorAll(".orders .prompt, .orders .btn")].every(on);
   });
 
+/** From the homepage to where games start. */
+const enter = (page) => page.locator("[data-play]").click();
+
 let seed = 7;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed / 2 ** 31);
 const any = (list) => list[Math.floor(random() * list.length)];
@@ -41,6 +44,8 @@ async function play(browser, screen) {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   const shot = async (name) => shots && (await page.screenshot({ path: `shots/${screen.name}-${name}.png` }));
   await page.goto(url);
+  await shot("0-home");
+  await enter(page);
   await page.getByRole("radio", { name: `${screen.players} players` }).click();
   for (let i = 1; i < screen.players; i++) await page.locator(`[data-kind="${i}"]`).selectOption(screen.against);
   await shot("1-start");
@@ -219,10 +224,33 @@ async function start(browser, screen) {
   if (shots) await page.waitForTimeout(900);
   await shot("0-add-to-home");
   await page.getByRole("button", { name: "Close" }).click();
+  // The rulebook, chapter by chapter, and Settings: each fits, and nothing makes the page wider than the screen.
+  await page.locator("[data-rules]").click();
+  for (const chapter of await page.locator("[data-chapter]").all()) {
+    await chapter.click();
+    await fits(`the rulebook at ${await chapter.innerText()}`);
+    if (await page.evaluate(() => document.querySelector(".popup-body").scrollWidth > document.querySelector(".popup-body").clientWidth)) throw new Error(`${screen.name}: the rulebook at ${await chapter.innerText()} is wider than its popup`);
+    if ((await chapter.getAttribute("data-chapter")) === "cards") await shot("0-rulebook");
+  }
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.locator("[data-settings]").click();
+  await page.locator("[data-animations=off]").click();
+  if (!(await page.evaluate(() => "still" in document.documentElement.dataset))) throw new Error(`${screen.name}: Animations off did nothing`);
+  await page.locator("[data-animations=on]").click();
+  await fits("Settings");
+  await shot("0-settings");
+  await page.getByRole("button", { name: "Close" }).click();
+  // Where games start: every page of it fits.
+  await enter(page);
+  for (const tab of await page.locator(".camp [role=tab]").all()) {
+    await tab.click();
+    if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error(`${screen.name}: the start at ${await tab.innerText()} is wider than the screen`);
+  }
+  await page.locator("[data-home]").click();
   // The restart loads the page afresh and leaves the address as it was.
   await page.unroute(/[?&]look=/);
   await page.goto(`${url}?fresh=1`);
-  await page.locator("[data-start]").waitFor();
+  await page.locator("[data-play]").waitFor();
   if (new URL(page.url()).search) throw new Error(`${screen.name}: the address kept ${new URL(page.url()).search}`);
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector("link[rel=manifest]").href)).json());
   for (const icon of manifest.icons) if (!(await fetch(new URL(icon.src, url)).then((r) => r.ok))) throw new Error(`no ${icon.src}`);
@@ -237,6 +265,7 @@ async function cards(browser, screen) {
   page.on("pageerror", (e) => errors.push(String(e)));
   const shot = async (name) => shots && (await page.screenshot({ path: `shots/${screen.name}-card-${name}.png` }));
   await page.goto(url);
+  await enter(page);
   await page.getByRole("radio", { name: "2 players" }).click();
   await page.locator('[data-kind="1"]').selectOption("");
   await page.locator("[data-start]").click();
