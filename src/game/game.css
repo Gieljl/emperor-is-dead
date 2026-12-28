@@ -1,0 +1,138 @@
+/* The whole game: a dark table, a map, and cards in the colour of sand. */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--night); color: var(--pale); font: 400 var(--text-m)/1.4 var(--font); -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+h1 { font: 600 var(--text-title)/1.05 var(--font); letter-spacing: 0.02em; }
+h2 { font: 600 var(--text-l)/1.2 var(--font); }
+h3 { font: 600 var(--text-m)/1.2 var(--font); color: var(--sand); margin-top: var(--gap-4); }
+button, input { font: inherit; color: inherit; }
+.note { color: var(--pale-dim); font-size: var(--text-s); }
+
+/* Buttons: a plate, the main one in sand, one that cannot be undone in red. */
+.btn { min-height: var(--tap); padding: 0 var(--gap-4); border: 1px solid var(--line); border-radius: var(--corner); background: var(--night-raised); font-weight: 600; cursor: pointer; transition: background var(--quick); }
+.btn:hover:not(:disabled) { background: var(--night-high); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn-main { background: var(--sand); color: var(--sand-ink); border-color: var(--sand); }
+.btn-main:hover:not(:disabled) { background: var(--pale); }
+.btn-danger { border-color: var(--danger); color: var(--danger); }
+.btn-icon { width: var(--tap); padding: 0; display: grid; place-items: center; flex: none; }
+:focus-visible { outline: 2px solid var(--pale); outline-offset: 2px; }
+.row { display: flex; gap: var(--gap-2); justify-content: flex-end; flex-wrap: wrap; }
+
+/* The start. */
+.setup { min-height: 100%; max-width: 30rem; margin: 0 auto; padding: var(--gap-6) var(--gap-4); display: flex; flex-direction: column; gap: var(--gap-3); justify-content: center; }
+.setup-form { display: flex; flex-direction: column; gap: var(--gap-3); margin-top: var(--gap-5); }
+.seg { display: flex; border-bottom: 1px solid var(--line); }
+.seg button { flex: 1; min-height: var(--tap); background: none; border: 0; border-bottom: 3px solid transparent; font-weight: 600; color: var(--pale-dim); cursor: pointer; }
+.seg .seg-on { color: var(--pale); border-bottom-color: var(--sand); }
+.field { display: flex; align-items: center; gap: var(--gap-3); }
+.field span { width: 5rem; color: var(--pale-dim); font-size: var(--text-s); }
+.field input { flex: 1; min-width: 0; min-height: var(--tap); padding: 0 var(--gap-3); background: var(--night-raised); border: 1px solid var(--line); border-radius: var(--corner); }
+
+/* The table: bar, map, courts, hand. On a wide screen the courts stand beside the map. */
+.table { height: 100%; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); grid-template-areas: "bar" "map" "side" "foot"; }
+.bar { grid-area: bar; display: flex; gap: var(--gap-2); align-items: center; padding: var(--gap-2); padding-top: max(var(--gap-2), env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
+.map { grid-area: map; position: relative; min-height: 0; }
+.side { grid-area: side; padding: var(--gap-2); display: flex; flex-direction: column; gap: var(--gap-2); border-top: 1px solid var(--line); }
+.foot { grid-area: foot; padding: 0 var(--gap-2) max(var(--gap-2), env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--gap-2); min-width: 0; }
+@media (min-width: 900px) {
+  .table { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 21rem; grid-template-areas: "bar bar" "map side" "foot foot"; }
+  .side { border-top: 0; border-left: 1px solid var(--line); padding: var(--gap-4); gap: var(--gap-4); overflow-y: auto; }
+  .courts { flex-direction: column; }
+  .foot { padding-top: var(--gap-2); border-top: 1px solid var(--line); }
+}
+
+/* The order of the struggles. */
+.order { display: flex; gap: var(--gap-1); overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; }
+.order::-webkit-scrollbar { display: none; }
+.chip { position: relative; display: flex; align-items: center; gap: var(--gap-1); min-height: var(--tap); padding: 0 var(--gap-2); border: 2px solid transparent; border-radius: var(--corner); font: 600 var(--text-xs)/1.1 var(--font); white-space: nowrap; }
+.chip:disabled { opacity: 1; }
+.chip b { font-size: var(--text-s); }
+.chip-done { background: var(--night-raised); color: var(--pale-dim); padding: 0 var(--gap-1); }
+.chip-now { border-color: var(--pale); }
+.chip-choice { border: 2px dashed var(--pale); cursor: pointer; }
+.chip-chosen { border: 2px solid var(--pale); }
+.mark { width: 10px; height: 10px; border-radius: 50%; background: var(--night); border: 2px solid var(--pale); flex: none; }
+
+/* The map. */
+.zoom-box { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.zoom-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.zoom-tools { position: absolute; right: var(--gap-2); top: var(--gap-2); display: flex; flex-direction: column; gap: var(--gap-1); z-index: var(--layer-tools); }
+.board { display: block; width: 100%; height: 100%; font-family: var(--font); font-weight: 600; text-anchor: middle; }
+.region-name { font-size: 36px; pointer-events: none; }
+.piece-count { font-size: 22px; pointer-events: none; }
+.ship-name { font-size: 22px; fill: var(--pale); stroke: var(--night); stroke-width: 8px; stroke-linejoin: round; paint-order: stroke; }
+.edge-now { fill: none; stroke: var(--pale); stroke-width: 7px; stroke-linejoin: round; pointer-events: none; }
+.edge-choice { fill: rgba(247, 232, 196, 0.16); stroke: var(--pale); stroke-width: 9px; stroke-dasharray: 22 16; stroke-linejoin: round; cursor: pointer; }
+.edge-choice:hover { fill: rgba(247, 232, 196, 0.32); }
+.edge-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--pale); stroke-width: 9px; stroke-linejoin: round; pointer-events: none; }
+/* A follower or disc that cannot be chosen lets a tap through to its region. */
+.piece:not(.piece-choice), .disc { pointer-events: none; }
+.piece-choice { cursor: pointer; }
+.ring-choice { fill: rgba(247, 232, 196, 0.3); stroke: var(--pale); stroke-width: 5px; stroke-dasharray: 12 9; }
+.ring-chosen { fill: rgba(247, 232, 196, 0.45); stroke: var(--pale); stroke-width: 5px; }
+.board [role="button"]:focus-visible { outline: 4px solid var(--pale); }
+
+/* The courts. */
+.courts { display: flex; gap: var(--gap-2); overflow-x: auto; }
+.court { flex: 1; min-width: 8.5rem; padding: var(--gap-1) var(--gap-3); border: 1px solid var(--line); border-radius: var(--corner); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--gap-2); }
+.court-row { grid-column: 1 / -1; }
+.court-turn { border-color: var(--sand); background: var(--night-raised); }
+.court-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.court small { color: var(--pale-dim); font-size: var(--text-xs); }
+.court-row { display: flex; gap: var(--gap-3); align-items: center; white-space: nowrap; }
+.court-n { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.piece-icon { flex: none; }
+.news { font-size: var(--text-s); color: var(--pale-dim); }
+
+/* The foot: what is asked, and the hand. */
+.prompt { font-weight: 600; min-height: 1.4em; padding-top: var(--gap-2); }
+.prompt:empty { display: none; }
+.hand { display: flex; gap: var(--gap-2); overflow-x: auto; padding-bottom: var(--gap-1); }
+.card { flex: none; width: 8.75rem; padding: var(--gap-2) var(--gap-3); text-align: left; display: flex; flex-direction: column; gap: var(--gap-1); background: var(--card); color: var(--card-ink); border: 0; border-radius: var(--corner-card); cursor: pointer; }
+.card strong { font-size: var(--text-m); line-height: 1.15; }
+.card span { font-size: var(--text-xs); line-height: 1.3; color: var(--card-dim); }
+.card:hover { background: var(--pale); }
+.card-pass { background: var(--night-raised); color: var(--pale); border: 1px solid var(--line); }
+.card-pass:hover { background: var(--night-high); }
+.card-pass span { color: var(--pale-dim); }
+.chosen { display: flex; gap: var(--gap-3); align-items: center; padding: var(--gap-2) var(--gap-3); background: var(--card); color: var(--card-ink); border-radius: var(--corner-card); }
+.chosen p { flex: 1; font-size: var(--text-xs); line-height: 1.3; color: var(--card-dim); }
+.chosen strong { font-size: var(--text-m); color: var(--card-ink); }
+.chosen .row { flex-wrap: nowrap; }
+.chosen .btn:not(.btn-main) { background: none; border-color: var(--card-dim); }
+.chosen .btn-main { background: var(--night); color: var(--pale); border-color: var(--night); }
+@media (max-width: 420px) { .chosen { flex-direction: column; align-items: stretch; } }
+.end { padding: var(--gap-4) var(--gap-2); display: flex; flex-direction: column; gap: var(--gap-2); }
+
+/* Popups. */
+.backdrop { position: fixed; inset: 0; z-index: var(--layer-popup); background: rgba(8, 12, 16, 0.7); display: grid; place-items: center; padding: var(--gap-3); }
+.popup { width: min(100%, 26rem); max-height: 100%; display: flex; flex-direction: column; background: var(--night-raised); border: 1px solid var(--line); box-shadow: var(--lifted); }
+.popup-wide { width: min(100%, 40rem); }
+.popup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-3); padding: var(--gap-2) var(--gap-2) var(--gap-2) var(--gap-4); border-bottom: 1px solid var(--line); }
+.popup-body { padding: var(--gap-4); overflow-y: auto; display: flex; flex-direction: column; gap: var(--gap-3); }
+.menu { display: flex; flex-direction: column; gap: var(--gap-2); }
+.tally { display: flex; gap: var(--gap-5); font: 600 var(--text-xl)/1 var(--font); }
+.tally span { display: inline-flex; align-items: center; gap: var(--gap-1); }
+.log { display: flex; flex-direction: column; counter-reset: move; }
+.log button { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: var(--gap-3) 0; cursor: pointer; font-size: var(--text-s); }
+.log button::before { counter-increment: move; content: counter(move) ". "; color: var(--pale-dim); }
+.log button:hover { color: var(--sand); }
+.rules { display: flex; flex-direction: column; gap: var(--gap-2); font-size: var(--text-s); }
+.rules h3:first-child { margin-top: 0; }
+.rules-pieces { display: flex; flex-direction: column; gap: var(--gap-1); }
+.rules-pieces span { display: inline-flex; align-items: center; gap: var(--gap-2); }
+.rules dt { font-weight: 600; margin-top: var(--gap-2); }
+.rules dd { color: var(--pale-dim); }
+
+/* A low screen (a phone on its side): the hand beside the map. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .table { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; grid-template-areas: "bar bar" "map foot"; }
+  .side { display: none; }
+  .foot { overflow-y: auto; padding-top: var(--gap-2); border-left: 1px solid var(--line); }
+  .hand { flex-wrap: wrap; }
+  .card { width: calc(50% - var(--gap-1)); }
+  .chosen { flex-direction: column; align-items: stretch; }
+}

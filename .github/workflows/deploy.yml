@@ -1,0 +1,60 @@
+name: deploy
+
+# Puts the game on GitHub Pages after every change to main. Pages has to be
+# switched on once by the owner: Settings, Pages, Source: GitHub Actions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Is Pages switched on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" --silent 2>/dev/null; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::GitHub Pages is not switched on for this repository, so nothing was deployed."
+          fi
+      - uses: actions/checkout@v6
+        if: steps.pages.outputs.on
+      - uses: actions/setup-node@v6
+        if: steps.pages.outputs.on
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+        if: steps.pages.outputs.on
+      - run: yarn typecheck && yarn test --run
+        if: steps.pages.outputs.on
+      - uses: actions/configure-pages@v5
+        if: steps.pages.outputs.on
+        id: configure
+      - run: yarn vite build
+        if: steps.pages.outputs.on
+        env:
+          BASE_PATH: ${{ steps.configure.outputs.base_path }}/
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.on
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
+        if: steps.pages.outputs.on
+        id: deployment
