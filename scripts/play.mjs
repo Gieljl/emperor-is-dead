@@ -1,0 +1,105 @@
+// Plays whole games in Chrome, on a phone and on a computer, by tapping what
+// the screen offers: `yarn build && yarn test:browser`. CHROME=<path> uses a
+// Chrome that is already there. With --shots it leaves
+// screenshots in shots/.
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright-core";
+
+const shots = process.argv.includes("--shots");
+const PORT = 4179;
+const url = `http://localhost:${PORT}/emperor-is-dead/`;
+const server = spawn("node_modules/.bin/vite", ["preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
+const SCREENS = [
+  { name: "phone", width: 360, height: 740, players: 2 },
+  { name: "narrow", width: 320, height: 568, players: 3 },
+  { name: "landscape", width: 740, height: 360, players: 2 },
+  { name: "computer", width: 1280, height: 800, players: 4 },
+];
+
+let seed = 7;
+const random = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed / 2 ** 31);
+const any = (list) => list[Math.floor(random() * list.length)];
+
+async function play(browser, screen) {
+  const page = await browser.newPage({ viewport: { width: screen.width, height: screen.height }, hasTouch: screen.name !== "computer", deviceScaleFactor: shots ? 2 : 1 });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const shot = async (name) => shots && (await page.screenshot({ path: `shots/${screen.name}-${name}.png` }));
+  await page.goto(url);
+  await page.getByRole("radio", { name: `${screen.players} players` }).click();
+  await shot("1-start");
+  await page.locator("[data-start]").click();
+  await shot("2-first-turn");
+  let moves = 0;
+  let half = false;
+  for (; moves < 200; moves++) {
+    if (await page.locator("[data-end]").count()) break;
+    if (await page.locator("[data-struggle-ok]").count()) {
+      if (moves > 6 && !half) await shot("4-struggle");
+      await page.locator("[data-struggle-ok]").click();
+      continue;
+    }
+    const cards = await page.locator("[data-hand] [data-card]").count();
+    // Pass more often than not, so that struggles come while cards are left.
+    if (!cards || random() < 0.45) {
+      await page.locator("[data-pass]").click();
+      if (await page.locator("[data-pass-yes]").count()) await page.locator("[data-pass-yes]").click();
+      continue;
+    }
+    await page.locator("[data-hand] [data-card]").nth(Math.floor(random() * cards)).click();
+    // Tap what is offered until the move can be confirmed.
+    for (let taps = 0; taps < 12; taps++) {
+      if (await page.locator("[data-confirm]:enabled").count()) break;
+      const offered = await page.locator(".edge-choice, .piece-choice").all();
+      if (!offered.length) throw new Error(`${screen.name}: nothing to tap: ${await page.locator("[data-prompt]").innerText()}`);
+      if (moves === 3 && taps === 0) await shot("3-choosing");
+      const tap = any(offered);
+      // A region is tapped on its name: the middle of its outline may lie outside it.
+      const region = await tap.getAttribute("data-region");
+      const box = await (region ? page.locator(`[data-name="${region}"]`) : tap).boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
+    if (!half && moves > 12) (half = true), await shot("5-confirm");
+    await page.locator("[data-confirm]").click();
+  }
+  if (!(await page.locator("[data-end]").count())) throw new Error(`${screen.name}: the game did not end`);
+  await shot("6-end");
+  const end = await page.locator("[data-end]").innerText();
+  // The page may not scroll sideways, and the game is still there after a reload.
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  if (wide) throw new Error(`${screen.name}: the page is wider than the screen`);
+  await page.reload();
+  if ((await page.locator("[data-end]").innerText()) !== end) throw new Error(`${screen.name}: the game was not kept`);
+  await page.locator("[data-menu]").click();
+  await page.getByRole("button", { name: "History" }).click();
+  await shot("7-history");
+  await page.locator(".log button").first().click();
+  await shot("8-looking-back");
+  await page.getByRole("button", { name: "Back to the game" }).click();
+  await page.locator("[data-new]").click();
+  await page.locator("[data-start]").waitFor();
+  if (errors.length) throw new Error(`${screen.name}: ${errors.join("; ")}`);
+  console.log(`${screen.name}: ${screen.players} players, ${moves} turns. ${end.split("\n")[0]}`);
+  await page.close();
+}
+
+let failed = false;
+// CHROME names another Chrome than the one Playwright installed.
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {});
+try {
+  if (shots) mkdirSync("shots", { recursive: true });
+  for (let i = 0; i < 40; i++) {
+    if (await fetch(url).then((r) => r.ok, () => false)) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  await Promise.all(SCREENS.map((s) => play(browser, s).catch(async (e) => { for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `shots/failed-${p.viewportSize().width}.png` }).catch(() => {}); throw new Error(`${s.name}: ${e.message}`); })));
+} catch (e) {
+  failed = true;
+  console.error(e);
+} finally {
+  await browser.close();
+  server.kill();
+}
+process.exit(failed ? 1 : 0);

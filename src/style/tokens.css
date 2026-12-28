@@ -1,0 +1,38 @@
+/* Every colour, size and shape of the game by name. The other style files only use these names. */
+:root {
+  --night: #17212b;
+  --night-raised: #212e3a;
+  --night-high: #2d3d4c;
+  --pale: #f7e8c4;
+  --pale-dim: #c5b99b;
+  --sand: #d99a57;
+  --sand-ink: #17212b;
+  --line: rgba(247, 232, 196, 0.2);
+  --danger: #d0604f;
+  --card: #f3e3bd;
+  --card-ink: #17212b;
+  --card-dim: #5b5648;
+
+  --font: "Josefin Sans", system-ui, sans-serif;
+  --text-xs: 0.75rem;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-title: clamp(2.2rem, 9vw, 3.6rem);
+
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 24px;
+  --gap-6: 40px;
+
+  --corner: 6px;
+  --corner-card: 10px;
+  --lifted: 0 10px 30px rgba(0, 0, 0, 0.5);
+  --quick: 120ms;
+  --tap: 44px;
+  --layer-tools: 5;
+  --layer-popup: 20;
+}

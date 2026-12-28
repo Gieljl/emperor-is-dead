@@ -20,3 +20,7 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn typecheck
       - run: yarn test --run
+      - run: yarn build
+      # Whole games in Chrome, tapped on a phone, a phone on its side and a computer.
+      - run: yarn playwright-core install --with-deps chromium
+      - run: CHROME= yarn test:browser

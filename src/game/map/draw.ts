@@ -1,19 +1,18 @@
-// The board as an SVG drawing: a map with contour lines on a dark ground and,
-// when a game is given, its pieces. All of it is our own drawing.
+// The land of the board as an SVG drawing: a map with contour lines on a dark
+// ground. Board.tsx puts the names and the pieces on it. All of it is our own
+// drawing.
 
-import { FACTIONS, Faction, REGIONS, RegionId } from "../engine/data";
-import { GameState, contested, unstable } from "../engine/engine";
-import { Theme } from "../themes/theme";
+import { Faction, REGIONS, RegionId } from "../engine/data";
 import { ARRAKIS } from "./arrakis";
 import { contours, flowing, hills } from "./contours";
 import { Point, distance, inside, linesOf, outline, pathOf } from "./geometry";
 
-const NIGHT = "#17212b";
-const PALE = "#f7e8c4";
+export const NIGHT = "#17212b";
+export const PALE = "#f7e8c4";
 const SAND = "#c98a4b";
 
 /** Each region's colour, from its lit side to its dark side. The homes have the colour of their faction. */
-const GROUND: Record<RegionId, { light: string; dark: string; ink: string }> = {
+export const GROUND: Record<RegionId, { light: string; dark: string; ink: string }> = {
   moray: { light: "#36809a", dark: "#225a70", ink: PALE },
   strathclyde: { light: "#f0c67a", dark: "#d3a055", ink: NIGHT },
   lancaster: { light: "#de9356", dark: "#bd6f38", ink: NIGHT },
@@ -55,43 +54,12 @@ function desert(): string {
   return `<rect width="${w}" height="${h}" fill="${NIGHT}"/><g fill="none" stroke="${SAND}" stroke-width="1.8">${waves}</g>`;
 }
 
-const LETTERS = (size: number, color: string) => `text-anchor="middle" font-family="'Josefin Sans', sans-serif" font-weight="600" font-size="${size}" fill="${color}"`;
-
-/** The ship of the invaders, in the dark beside the land, with a place for each unstable region. */
-function ship(theme: Theme, n: number): string {
-  const slots = [-36, 0, 36]
-    .map((x, i) => `<circle cx="${x}" r="13" fill="${i < n ? PALE : NIGHT}" stroke="${PALE}" stroke-width="2"/>${i < n ? `<path d="M${x - 6} -6l12 12m0 -12l-12 12" stroke="${NIGHT}" stroke-width="3.5"/>` : ""}`)
-    .join("");
-  return `<g transform="translate(884 1176)"><path d="M-94 0Q-84 -33 0 -36Q84 -33 94 0Q84 33 0 36Q-84 33 -94 0Z" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="14"/><path d="M-94 0Q-84 -33 0 -36Q84 -33 94 0Q84 33 0 36Q-84 33 -94 0Z" fill="#33424e" stroke="${PALE}" stroke-width="2.4"/>${slots}<text y="66" ${LETTERS(22, PALE)} stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round" paint-order="stroke">${theme.invader}</text></g>`;
-}
-
-// ------------------------------------------------------------- the pieces
-
 /** Each faction has a shape as well as a colour: a drop of water, a square of iron, a shield. */
-const PIECE: Record<Faction, string> = {
+export const PIECE: Record<Faction, string> = {
   scottish: "M0 -19C8 -8 14 -1 14 6A14 13 0 0 1 -14 6C-14 -1 -8 -8 0 -19Z",
   welsh: "M-14 -14H14V14H-14Z",
   english: "M-14 -15H14V2Q12 13 0 19Q-12 13 -14 2Z",
 };
-
-const piece = (theme: Theme, f: Faction, x: number, y: number, n: number, k = 1) =>
-  `<g transform="translate(${x} ${y}) scale(${k})"><path d="${PIECE[f]}" transform="translate(0 3)" fill="${NIGHT}" opacity=".55" stroke="${NIGHT}" stroke-width="5" stroke-linejoin="round"/><path d="${PIECE[f]}" fill="${theme.factions[f].color}" stroke="${PALE}" stroke-width="3" stroke-linejoin="round"/><text y="${f === "scottish" ? 13 : 9}" ${LETTERS(22, theme.factions[f].ink)}>${n}</text></g>`;
-
-function pieces(theme: Theme, s: GameState): string {
-  return REGIONS.map((r) => {
-    const { followers } = ARRAKIS.spots[r];
-    const { followers: count, result } = s.regions[r];
-    if (result) {
-      const color = result === "unstable" ? NIGHT : theme.factions[result].color;
-      const sign = result === "unstable" ? `<path d="M-11 -11L11 11M11 -11L-11 11" stroke="${PALE}" stroke-width="5"/>` : `<path d="${PIECE[result]}" fill="${PALE}" transform="scale(.8)"/>`;
-      return `<g transform="translate(${followers[0]} ${followers[1]})"><circle r="29" cy="3" fill="${NIGHT}" opacity=".5"/><circle r="28" fill="${color}" stroke="${PALE}" stroke-width="3"/>${sign}</g>`;
-    }
-    const here = FACTIONS.filter((f) => count[f]);
-    return here.map((f, i) => piece(theme, f, followers[0] + (i - (here.length - 1) / 2) * 54, followers[1], count[f], 1.25)).join("");
-  }).join("");
-}
-
-// ------------------------------------------------------------- the board
 
 // The land never changes, so it is drawn once.
 let ground = "";
@@ -105,18 +73,5 @@ const drawGround = () => {
   return `<defs>${gradients}</defs>${desert()}<path d="${edge}" fill="${PALE}" stroke="${PALE}" stroke-width="19" stroke-linejoin="round"/><path d="${edge}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="11" stroke-linejoin="round"/>${REGIONS.map(land).join("")}<path d="${borders}" fill="none" stroke="${NIGHT}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>`;
 };
 
-export function drawBoard(theme: Theme, s?: GameState): string {
-  const [w, h] = ARRAKIS.size;
-  const now = s && !s.result ? contested(s) : null;
-  const names = REGIONS.map((r) => {
-    const [x, y] = ARRAKIS.spots[r].name;
-    return `<text x="${x}" y="${y + 12}" ${LETTERS(37, GROUND[r].ink)}>${theme.regions[r]}</text>`;
-  }).join("");
-  ground ||= drawGround();
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">
-<title>${theme.title}: the map</title>
-${ground}
-${now ? `<path d="${regionPath(now)}" fill="none" stroke="${PALE}" stroke-width="7" stroke-linejoin="round"/>` : ""}
-${names}${ship(theme, s ? unstable(s) : 0)}${s ? pieces(theme, s) : ""}
-</svg>`;
-}
+/** The land as SVG markup, to put inside an <svg> with the map's size as its viewBox. */
+export const groundMarkup = (): string => (ground ||= drawGround());

@@ -4,6 +4,19 @@ The Emperor is dead, and the Fremen, the Harkonnen and the Atreides fight over A
 
 This is a fan's project. It is not an official edition, and it is not affiliated with, endorsed or sponsored by Osprey Games or the designer of The King is Dead, Peer Sylvester, nor with the owners of Dune.
 
+## Playing
+
+So far the game is played by 2 to 4 players on one device, passing it round. The computer as opponent and playing online come next.
+
+```sh
+yarn install
+yarn dev            # the game at http://localhost:5173/emperor-is-dead/
+yarn build          # the site, in dist/
+yarn test:browser   # after a build: whole games played in Chrome, on a phone and a computer
+```
+
+A card is played one tap at a time (`src/game/play/picks.ts`): the screen only offers what leads to a move the rules have. A game is kept on the device as its start and its moves (`saved.ts`), so History can show every position.
+
 ## The rules engine
 
 `src/game/engine/` holds the rules of the basic game as plain TypeScript functions, without screen or network:
@@ -39,4 +52,4 @@ The rules use their own ids for the regions and factions (`moray`, `scottish`). 
 
 The Fremen are `scottish`, the Harkonnen `welsh` and the Atreides `english`. An invasion comes from the Great Houses.
 
-The map (`src/game/map/`) is drawn in code, contour lines and all, from a plan of corners and lines, so it stays sharp at any zoom. A test checks that it has exactly the borders of the rules. `yarn map` draws it into `map/`, empty and with pieces.
+The map (`src/game/map/`) is drawn in code, contour lines and all, from a plan of corners and lines, so it stays sharp at any zoom. A test checks that it has exactly the borders of the rules. `Board.tsx` puts the names and the pieces on it.
