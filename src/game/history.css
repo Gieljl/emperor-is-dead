@@ -1,66 +1,106 @@
-/* History: the game on one line to drag through, and told back move by move. */
-.look { display: flex; flex-direction: column; gap: var(--gap-2); min-width: 0; }
-.look-time { display: flex; align-items: center; gap: var(--gap-2); min-width: 0; }
-.look-log[aria-pressed="true"] { border-color: var(--pale); background: var(--night-high); }
+/* History: a button on the map opens it. The map then shows a moment of the game, a band says so,
+   and two more buttons on the map turn on the timeline and the log. */
 
-/* The timeline: the names on the left, the struggles and a row for each player on the right. */
-.tl { flex: 1; min-width: 0; display: flex; gap: var(--gap-2); font: 600 var(--text-xs)/1 var(--font); user-select: none; -webkit-user-select: none; }
-.tl-names { flex: none; width: 3.75rem; color: var(--pale-dim); }
-.tl-names span { display: block; height: var(--tl-row); line-height: var(--tl-row); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl-names span:first-child { height: var(--tl-bar); line-height: var(--tl-bar); }
-.tl-view { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.tl-view::-webkit-scrollbar { display: none; }
-.tl-strip { position: relative; height: calc(var(--tl-bar) + var(--rows) * var(--tl-row)); cursor: pointer; }
-.tl-bar { position: absolute; inset: 0 0 auto; height: var(--tl-bar); touch-action: none; cursor: grab; }
-.tl-part { position: absolute; top: 0; height: calc(var(--tl-bar) - var(--gap-1)); padding: 0 var(--gap-1); display: flex; align-items: center; justify-content: space-between; gap: var(--gap-1); background: var(--night-high); font-variant-numeric: tabular-nums; }
-/* The number of a long struggle stays in sight while the line scrolls. */
-.tl-part b { position: sticky; left: var(--gap-1); }
-.tl-part-on { background: var(--sand); color: var(--sand-ink); }
-.tl-row { position: absolute; left: var(--gap-2); right: var(--gap-2); top: calc(var(--tl-bar) + var(--row) * var(--tl-row)); height: var(--tl-row); border-bottom: 1px solid var(--line); }
-/* own size: the marks are drawings, a small card for a card played and a dot for a pass */
-.tl-mark { position: absolute; top: calc(var(--tl-bar) + (var(--row) + 0.5) * var(--tl-row)); transform: translate(-50%, -50%); pointer-events: none; }
-.tl-card { width: 7px; height: 10px; border-radius: 1.5px; background: var(--pale); }
-.tl-pass { width: 4px; height: 4px; border-radius: 50%; background: var(--pale-dim); }
-.tl-here { position: absolute; top: 0; bottom: 0; width: 16px; transform: translateX(-50%); border: 2px solid var(--pale); border-radius: var(--corner); touch-action: none; cursor: grab; z-index: var(--layer-over); }
+/* The buttons on the map: a sign with its name under it. One that is on is filled. */
+.map-tools { position: absolute; right: var(--gap-2); bottom: var(--gap-2); z-index: var(--layer-tools); display: flex; gap: var(--gap-1); }
+.tool { width: var(--tool-w); height: var(--tap); padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 600 var(--text-xs)/1 var(--font); }
+.tool svg { display: block; }
+.tool[aria-pressed="true"], .tool[aria-pressed="true"]:hover { background: var(--pale); border-color: var(--pale); color: var(--night); }
+/* The narrowest phone has no room for the names beside the map. */
+@media (max-width: 359px) {
+  .tool { width: var(--tap); }
+  .tool span { display: none; }
+}
+/* While a card is played the foot of the map is the card's. */
+@media (max-width: 719px) and (min-height: 521px) { .table[data-card-up] .map-tools { visibility: hidden; } }
+
+/* The band: what is looked at, and the way back. */
+.table[data-looking] { grid-template: auto auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr); grid-template-areas: "bar" "band" "map" "foot" "log" "side"; }
+.band { grid-area: band; min-height: var(--band-h); padding-left: var(--gap-3); display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); background: var(--sand); color: var(--sand-ink); }
+.band p { display: flex; align-items: center; gap: var(--gap-2); min-width: 0; white-space: nowrap; }
+.band p svg { flex: none; }
+.band p span { font-size: var(--text-s); overflow: hidden; text-overflow: ellipsis; }
+.band-leave { position: relative; flex: none; width: var(--tap); height: var(--band-h); padding: 0; display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
+/* small to see, but 44 px to touch */
+.band-leave::after { content: ""; position: absolute; inset: calc((var(--band-h) - var(--tap)) / 2) 0; }
+.band-leave:focus-visible { outline-color: var(--sand-ink); outline-offset: -4px; }
+
+/* Under the map: the move on the map between two arrows, and the timeline. */
+.look { width: 100%; max-width: var(--play-w); margin: 0 auto; padding-bottom: var(--gap-2); display: flex; flex-direction: column; gap: var(--gap-2); min-width: 0; }
+.look-bar { display: flex; align-items: center; gap: var(--gap-2); min-width: 0; }
+.look-now { flex: 1; cursor: default; }
+.look-now .told-what > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table[data-looking] .foot:empty { display: none; }
+
+/* A move: its card, who played it and what it did, and the follower that went to the court. */
+.told { width: 100%; min-width: 0; min-height: var(--tap); padding: var(--gap-1) var(--gap-2); display: flex; align-items: center; gap: var(--gap-3); text-align: left; background: none; border: 0; border-radius: var(--corner); font-size: var(--text-s); line-height: 1.25; }
+button.told { cursor: pointer; }
+button.told:hover { background: var(--night-raised); }
+.told-card { flex: none; align-self: flex-start; width: var(--told-w); height: var(--told-h); display: grid; place-items: center; overflow: hidden; border-radius: var(--corner-pile); }
+.told-card > svg:not(.piece-icon) { display: block; width: 100%; height: 100%; }
+/* A pass has no card: the dot it has on the timeline. */
+.told-none::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pale-dim); } /* own size: the dot of a pass, as on the timeline */
+.told-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.told-what small { font-size: var(--text-xs); line-height: 1.35; color: var(--pale-dim); }
+.told-what .piece-icon { vertical-align: -0.2em; }
+.told-got { flex: none; display: grid; place-items: center; }
+/* The move on the map: a lighter plate with a pale frame, as on the timeline. */
+.story .told-on, .story .told-on:hover { background: var(--night-high); box-shadow: inset 0 0 0 2px var(--pale); }
 
 /* The log: a heading for each struggle, a row for each move. */
-.story { min-height: 0; max-height: 24dvh; overflow-y: auto; overscroll-behavior: contain; }
+.story { grid-area: log; min-height: 0; height: 32dvh; padding: 0 var(--gap-2) var(--gap-2); overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
 .story section + section { margin-top: var(--gap-3); }
-.story h3 { position: sticky; top: 0; z-index: var(--layer-over); margin: 0; padding: var(--gap-1) var(--gap-2); min-height: 1.75rem; display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); background: var(--night-high); color: var(--pale); font-size: var(--text-s); }
+.story h3 { position: sticky; top: 0; z-index: var(--layer-over); margin: 0 0 var(--gap-1); padding: var(--gap-1) var(--gap-2); min-height: 2rem; display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2); background: var(--night-high); border-radius: var(--corner); color: var(--pale); font-size: var(--text-m); }
+.story h3 small { margin-left: var(--gap-1); font-size: var(--text-s); font-weight: 400; color: var(--pale-dim); }
 .story li + li { border-top: 1px solid var(--line); }
-.told { width: 100%; min-height: var(--tap); padding: var(--gap-2); display: flex; align-items: flex-start; gap: var(--gap-3); text-align: left; background: none; border: 0; font-size: var(--text-s); line-height: 1.25; cursor: pointer; }
-.told:hover { background: var(--night-raised); }
-.told-on, .told-on:hover { background: var(--night-high); box-shadow: inset 0 0 0 2px var(--pale); }
-.told-who { flex: none; width: 4.75rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.told-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.told-what small { font-size: var(--text-xs); line-height: 1.3; color: var(--pale-dim); }
-.told-pass { color: var(--pale-dim); }
-.told-end { padding: var(--gap-2); display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-1) var(--gap-3); font-size: var(--text-s); font-weight: 600; }
-.told-tally { margin-left: auto; display: flex; gap: var(--gap-2); font-variant-numeric: tabular-nums; }
+.told-end { padding: var(--gap-1) var(--gap-2); min-height: var(--tap); display: flex; align-items: center; gap: var(--gap-3); font-size: var(--text-s); line-height: 1.25; }
+.told-end .told-card { align-self: center; }
+.told-tally { flex: none; display: flex; gap: var(--gap-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .told-tally span { display: inline-flex; align-items: center; gap: 2px; }
+.told-last { padding-left: calc(var(--gap-2) + var(--told-w) + var(--gap-3)); font-weight: 600; }
 
-/* On a phone the log can be put away, for the map. */
-@media (max-width: 899px) {
-  .table:not([data-log-open]) .story { display: none; }
-}
-/* On a wide screen the log stands beside the map, under the courts, and is always there. */
-@media (min-width: 900px) {
-  .table[data-looking] .side { overflow: hidden; }
-  .story { flex: 1; max-height: none; }
-  .look-log { display: none; }
-  .look { flex-direction: row; align-items: center; gap: var(--gap-4); }
-  .look-time { flex: 1; }
+/* The timeline: the names on the left; a bar with the struggles, and under it a field for each struggle with a row for each player. */
+.tl { --tl-top: calc(var(--tl-bar) + var(--gap-1)); flex: 1; min-width: 0; display: flex; gap: var(--gap-2); font: 600 var(--text-xs)/1 var(--font); user-select: none; -webkit-user-select: none; }
+.tl-names { flex: none; width: 4rem; color: var(--pale-dim); }
+.tl-names span { display: block; height: var(--tl-row); line-height: var(--tl-row); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-names span:first-child { height: var(--tl-top); line-height: var(--tl-bar); }
+.tl-view { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tl-view::-webkit-scrollbar { display: none; }
+.tl-strip { position: relative; height: calc(var(--tl-top) + var(--rows) * var(--tl-row)); cursor: pointer; }
+/* The bar: darker up to the moment on the map. */
+.tl-bar { position: absolute; inset: 0 0 auto; height: var(--tl-bar); border-radius: var(--corner); background: var(--night-high); touch-action: none; cursor: grab; }
+.tl-bar:active { cursor: grabbing; }
+.tl-done { position: absolute; inset: 0 auto 0 0; max-width: 100%; border-radius: var(--corner) 0 0 var(--corner); background: var(--tl-done); }
+.tl-part { position: absolute; top: 0; height: 100%; padding: 0 var(--gap-1) 0 var(--gap-2); display: flex; align-items: center; justify-content: space-between; gap: var(--gap-1); font-variant-numeric: tabular-nums; }
+.tl-part + .tl-part { box-shadow: inset 1px 0 0 var(--line); }
+/* The number of a long struggle stays in sight while the line scrolls. */
+.tl-part b { position: sticky; left: var(--gap-2); }
+.tl-field { position: absolute; top: var(--tl-top); bottom: 0; border-radius: var(--corner); background: var(--night-raised); }
+.tl-field-on { background: var(--night-high); }
+.tl-row { position: absolute; left: 0; right: 0; top: calc(var(--tl-top) + var(--row) * var(--tl-row)); border-top: 1px solid var(--line); pointer-events: none; }
+/* own size: the marks are drawings, a small card for a card played and a dot for a pass */
+.tl-mark { position: absolute; top: calc(var(--tl-top) + (var(--row) + 0.5) * var(--tl-row)); transform: translate(-50%, -50%); pointer-events: none; }
+.tl-card { width: 8px; height: 11px; border-radius: 1.5px; background: var(--card); }
+.tl-pass { width: 5px; height: 5px; border-radius: 50%; background: var(--pale-dim); }
+/* The move on the map: a frame to drag. */
+.tl-here { position: absolute; top: calc(var(--tl-top) - 2px); bottom: -2px; width: 18px; transform: translateX(-50%); background: var(--lay-open); border: 2px solid var(--pale); border-radius: var(--corner); touch-action: none; cursor: grab; z-index: var(--layer-over); }
+/* own size: wider to touch than to see */
+.tl-here::after { content: ""; position: absolute; inset: 0 -12px; }
+
+/* A wide screen: the log stands beside the map. */
+@media (min-width: 900px) and (min-height: 521px) {
+  .table[data-looking][data-log-open] { grid-template-columns: minmax(0, 1fr) var(--log-w); grid-template-areas: "bar bar" "band band" "map log" "foot log" ". log" "side log"; }
+  .story { height: auto; padding-top: var(--gap-2); border-top: 0; border-left: 1px solid var(--line); }
   .tl-names { width: 5.5rem; }
-  .told-who { width: 5.5rem; }
 }
-/* A phone on its side: the log beside the map, above the timeline. */
+/* A phone on its side: History stands beside the map, the log under the timeline. */
 @media (max-height: 520px) and (min-width: 560px) {
-  .table[data-looking] { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 22rem; grid-template-areas: "bar bar" "map side" "map foot"; }
-  .table[data-looking] .side { display: flex; border-top: 0; border-left: 1px solid var(--line); overflow: hidden; padding: var(--gap-2); }
-  .table[data-looking] .courts { display: none; }
-  .table[data-looking] .foot { overflow: visible; }
-  .table[data-looking] .story { display: block; flex: 1; max-height: none; }
-  .table[data-looking] .prompt { display: none; }
-  .look { flex-direction: column; align-items: stretch; gap: var(--gap-2); }
-  .look-log { display: none; }
+  .table[data-looking] { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; grid-template-areas: "bar side" "map band" "map foot" "map log"; }
+  .table[data-looking] .foot { justify-content: flex-start; padding-bottom: 0; }
+  .story { height: auto; border-left: 1px solid var(--line); }
+}
+/* A short phone: with the log open, the court under it makes way for the map. */
+@media (max-height: 640px) and (max-width: 559px) {
+  .table[data-log-open] .side { display: none; }
+  .story { height: 28dvh; padding-bottom: max(var(--gap-2), env(safe-area-inset-bottom)); }
 }

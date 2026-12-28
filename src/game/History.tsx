@@ -4,22 +4,30 @@ import * as React from "react";
 import { FACTIONS } from "./engine/data";
 import { PieceIcon, ResultDisc, Sign } from "./pieces";
 import { Chapter, Told, chapterAt } from "./play/story";
-import { effectText, resultText, struggleText } from "./text";
+import { resultText, struggleText } from "./text";
+import { Picture } from "./Cards";
+import { Did } from "./News";
+import "./history.css";
 import { GameState } from "./engine/engine";
 import { Theme } from "./themes/theme";
 
-const LOG_KEY = "emperor:history-log";
-/** Whether the log is open under the map on a phone: the game remembers it. */
-export function loadLogOpen(): boolean {
+/** What stands under the map while looking back: both off until the player turns them on, and then remembered. */
+export interface View {
+  time: boolean;
+  log: boolean;
+}
+const VIEW_KEY = "emperor:look-back";
+export function loadView(): View {
   try {
-    return localStorage.getItem(LOG_KEY) !== "0";
+    const kept = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}") as Partial<View>;
+    return { time: kept.time === true, log: kept.log === true };
   } catch {
-    return true;
+    return { time: false, log: false };
   }
 }
-export function storeLogOpen(open: boolean) {
+export function storeView(view: View) {
   try {
-    localStorage.setItem(LOG_KEY, open ? "1" : "0");
+    localStorage.setItem(VIEW_KEY, JSON.stringify(view));
   } catch {
     /* no storage: it lasts until the page closes */
   }
@@ -127,8 +135,11 @@ export function Timeline({ theme, names, story, at, onGo }: Props) {
       </div>
       <div className="tl-view" ref={view}>
         <div className="tl-strip" style={{ width: 2 * PAD + cell * steps, "--rows": names.length } as React.CSSProperties} onClick={(e) => Date.now() - letGoAt.current > 300 && to(e.clientX)}>
-          {names.map((_, i) => (
-            <i key={i} className="tl-row" style={{ "--row": i } as React.CSSProperties} />
+          {story.map((c) => (
+            <span key={c.n} className={c === current ? "tl-field tl-field-on" : "tl-field"} style={{ left: x(c.moves[0].step), width: c.moves.length * cell - 2 }} />
+          ))}
+          {names.slice(1).map((_, i) => (
+            <i key={i} className="tl-row" style={{ "--row": i + 1 } as React.CSSProperties} />
           ))}
           {moves.map((m) => (
             <i key={m.step} className={m.play ? "tl-mark tl-card" : "tl-mark tl-pass"} style={{ left: x(m.step + 0.5), "--row": m.seat } as React.CSSProperties} />
@@ -145,10 +156,11 @@ export function Timeline({ theme, names, story, at, onGo }: Props) {
             aria-valuetext={at === 0 ? "The start of the game" : `Struggle ${current!.n + 1}, move ${at} of ${steps}`}
             {...dragging}
           >
+            <i className="tl-done" style={{ width: Math.max(0, x(at + 0.5)) }} />
             {story.map((c) => {
               const from = c.moves[0].step;
               return (
-                <span key={c.n} className={c === current ? "tl-part tl-part-on" : "tl-part"} style={{ left: x(from), width: c.moves.length * cell - 2 }}>
+                <span key={c.n} className={c === current ? "tl-part tl-part-on" : "tl-part"} style={{ left: x(from), width: c.moves.length * cell }}>
                   <b>{c.n + 1}</b>
                   {c.result && <ResultDisc theme={theme} result={c.result} size={14} />}
                 </span>
@@ -161,7 +173,48 @@ export function Timeline({ theme, names, story, at, onGo }: Props) {
   );
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** A move as the log tells it: the card that was played, who played it, and what it did. */
+function Move({ theme, names, move, brief }: { theme: Theme; names: string[]; move: Told; brief?: boolean }) {
+  return (
+    <>
+      <span className={move.play ? "told-card" : "told-card told-none"}>{move.play && <Picture theme={theme} card={move.play.card} />}</span>
+      <span className="told-what">
+        <span>
+          <b>{names[move.seat]}</b>
+          {!move.play && " passes"}
+        </span>
+        {move.play && <span>{theme.cards[move.play.card].name}</span>}
+        {!brief && move.play && <Did theme={theme} effect={move.play.effect} summon={move.summon} />}
+      </span>
+      {move.summon && (
+        <span className="told-got">
+          <PieceIcon theme={theme} faction={move.summon.faction} size={22} />
+          <span className="sr">summons the {theme.factions[move.summon.faction].name} follower</span>
+        </span>
+      )}
+    </>
+  );
+}
+
+/** How a power struggle ended, under the move that decided it. */
+function Outcome({ theme, move }: { theme: Theme; move: Told }) {
+  const s = move.struggle!;
+  return (
+    <p className="told-end">
+      <span className="told-card told-disc">
+        <ResultDisc theme={theme} result={s.result} size={26} />
+      </span>
+      <span className="told-what">{struggleText(theme, s.region, s.result)}</span>
+      <span className="told-tally">
+        {FACTIONS.map((f) => (
+          <span key={f} aria-label={`${s.followers[f]} ${theme.factions[f].name}`}>
+            <PieceIcon theme={theme} faction={f} size={14} /> {s.followers[f]}
+          </span>
+        ))}
+      </span>
+    </p>
+  );
+}
 
 /** The game told back: a heading for each power struggle, a row for each move. A tap on a row shows that moment on the map. */
 export function Log({ theme, names, story, at, onGo, last }: Props & { last: GameState }) {
@@ -175,74 +228,49 @@ export function Log({ theme, names, story, at, onGo, last }: Props & { last: Gam
     else list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - (list.clientHeight - row.offsetHeight) / 2;
   }, [at, story]);
 
-  const row = (m: Told) => {
-    const on = m.step === at;
-    return (
-      <li key={m.step}>
-        <button className={on ? "told told-on" : "told"} aria-current={on ? "step" : undefined} onClick={() => onGo(m.step)} data-told={m.step}>
-          <span className="told-who">{names[m.seat]}</span>
-          <span className="told-what">
-            {m.play ? (
-              <>
-                <b>{theme.cards[m.play.card].name}</b>
-                <small>{capital(effectText(theme, m.play.effect))}.</small>
-              </>
-            ) : (
-              <span className="told-pass">Passes</span>
-            )}
-            {m.summon && (
-              <small>
-                Summons the {theme.factions[m.summon.faction].name} follower from {theme.regions[m.summon.region]}.
-              </small>
-            )}
-          </span>
-          {m.summon && <PieceIcon theme={theme} faction={m.summon.faction} />}
-        </button>
-        {m.struggle && (
-          <p className="told-end">
-            <span>{struggleText(theme, m.struggle.region, m.struggle.result)}</span>
-            <span className="told-tally">
-              {FACTIONS.map((f) => (
-                <span key={f} aria-label={`${m.struggle!.followers[f]} ${theme.factions[f].name}`}>
-                  <PieceIcon theme={theme} faction={f} size={14} /> {m.struggle!.followers[f]}
-                </span>
-              ))}
-            </span>
-          </p>
-        )}
-        {m.end && <p className="told-end">{resultText(theme, names, last, m.end)}</p>}
-      </li>
-    );
-  };
-
   return (
     <div className="story" ref={box} data-log aria-label="Every move of the game">
       {story.map((c) => (
         <section key={c.n}>
           <h3>
             <span>
-              Struggle {c.n + 1}: {theme.regions[c.region]}
+              Struggle {c.n + 1} <small>{theme.regions[c.region]}</small>
             </span>
             {c.result && <ResultDisc theme={theme} result={c.result} size={18} />}
           </h3>
-          <ol>{c.moves.map(row)}</ol>
+          <ol>
+            {c.moves.map((m) => (
+              <li key={m.step}>
+                <button className={m.step === at ? "told told-on" : "told"} aria-current={m.step === at ? "step" : undefined} onClick={() => onGo(m.step)} data-told={m.step}>
+                  <Move theme={theme} names={names} move={m} />
+                </button>
+                {m.struggle && <Outcome theme={theme} move={m} />}
+                {m.end && <p className="told-end told-last">{resultText(theme, names, last, m.end)}</p>}
+              </li>
+            ))}
+          </ol>
         </section>
       ))}
     </div>
   );
 }
 
-/** What stands in place of the hand while looking back: the timeline between two arrows, and the way back. */
-export function LookBack({ logOpen, onLog, onLeave, ...props }: Props & { logOpen: boolean; onLog: (open: boolean) => void; onLeave: () => void }) {
-  const steps = props.story.reduce((n, c) => n + c.moves.length, 0);
+/**
+ * What stands under the map while looking back: the move on the map between two arrows. With the timeline
+ * turned on it stands under that; with the log too, which marks the move itself, it stands between the arrows.
+ */
+export function LookBack({ view, onLeave, ...props }: Props & { view: View; onLeave: () => void }) {
+  const moves = React.useMemo(() => props.story.flatMap((c) => c.moves), [props.story]);
+  const steps = moves.length;
   const { at, onGo } = props;
-  // The arrow keys step, wherever the focus is; not under a popup.
-  const keys = React.useRef({ at, steps, onGo });
-  keys.current = { at, steps, onGo };
+  // The arrow keys step and Escape leaves, wherever the focus is; not under a popup.
+  const keys = React.useRef({ at, steps, onGo, onLeave });
+  keys.current = { at, steps, onGo, onLeave };
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".backdrop")) return;
-      const { at, steps, onGo } = keys.current;
+      const { at, steps, onGo, onLeave } = keys.current;
+      if (e.key === "Escape") return onLeave();
       const to = e.key === "ArrowLeft" ? at - 1 : e.key === "ArrowRight" ? at + 1 : -1;
       if (to < 0 || to > steps || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
       e.preventDefault();
@@ -251,25 +279,26 @@ export function LookBack({ logOpen, onLog, onLeave, ...props }: Props & { logOpe
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  if (view.log && !view.time) return null;
+  const now = moves[at - 1];
   return (
-    <div className="look">
-      <div className="look-time">
+    <div className="look" data-look>
+      <div className="look-bar">
         <button className="btn btn-icon" onClick={() => onGo(at - 1)} disabled={at === 0} aria-label="Earlier" data-earlier>
           <Sign name="prev" />
         </button>
-        <Timeline {...props} />
+        {view.time && view.log ? (
+          <Timeline {...props} />
+        ) : (
+          <div className="told look-now" data-now>
+            {now ? <Move theme={props.theme} names={props.names} move={now} brief /> : <span className="told-what">The start of the game</span>}
+          </div>
+        )}
         <button className="btn btn-icon" onClick={() => onGo(at + 1)} disabled={at === steps} aria-label="Later" data-later>
           <Sign name="next" />
         </button>
       </div>
-      <div className="row">
-        <button className="btn look-log" aria-pressed={logOpen} onClick={() => onLog(!logOpen)} data-log-button>
-          Log
-        </button>
-        <button className="btn btn-main" onClick={onLeave}>
-          Back to the game
-        </button>
-      </div>
+      {view.time && !view.log && <Timeline {...props} />}
     </div>
   );
 }

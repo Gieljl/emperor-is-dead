@@ -153,9 +153,14 @@ async function play(browser, screen) {
   if (wide) throw new Error(`${screen.name}: the page is wider than the screen`);
   await page.reload();
   if ((await page.locator("[data-end]").innerText()) !== end) throw new Error(`${screen.name}: the game was not kept`);
-  await page.locator("[data-menu]").click();
-  await page.getByRole("button", { name: "History" }).click();
+  // History is a button on the map: the move between two arrows, then the timeline, then the log too.
+  await page.locator("[data-history]").click();
+  await page.locator("[data-now]").waitFor();
+  await page.locator("[data-earlier]").click();
   await shot("7-history");
+  await page.locator("[data-timeline-button]").click();
+  if (shots) await page.waitForTimeout(300), await shot("7b-timeline");
+  await page.locator("[data-log-button]").click();
   // A tap on a line of the log, a step with the arrow, and a drag of the frame over the timeline.
   await page.locator("[data-told]").first().click();
   if ((await page.locator("[data-timeline] [role=slider]").getAttribute("aria-valuenow")) !== "1") throw new Error(`${screen.name}: the log did not go to the first move`);
@@ -169,6 +174,13 @@ async function play(browser, screen) {
   if (!(at > 2)) throw new Error(`${screen.name}: the frame on the timeline was not dragged (move ${at})`);
   if ((await page.locator("[aria-current=step]").getAttribute("data-told")) !== String(at)) throw new Error(`${screen.name}: the log does not mark the move on the timeline`);
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error(`${screen.name}: History is wider than the screen`);
+  // The map keeps room beside the log, and its buttons stay on it.
+  const room = await page.evaluate(() => {
+    const map = document.querySelector(".map").getBoundingClientRect();
+    const tool = document.querySelector("[data-log-button]").getBoundingClientRect();
+    return { height: map.height, on: tool.top >= map.top && tool.bottom <= map.bottom && tool.right <= map.right };
+  });
+  if (room.height < 150 || !room.on) throw new Error(`${screen.name}: the map has no room in History (${Math.round(room.height)} px high)`);
   await shot("8-looking-back");
   await page.getByRole("button", { name: "Back to the game" }).click();
   await page.locator("[data-new]").click();

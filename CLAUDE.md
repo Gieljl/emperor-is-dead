@@ -28,6 +28,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
   - A follower that can be chosen has no ring round it: it hangs over the board and sways a little, and the others are dark.
   - A tap on a follower chooses it at once. A tap on its region brings the region near, large; a tap beside it puts the whole map back.
 - **The supply is no place on the map**: it stands in the corner of the map's view, a piece and a number for each faction, as in a court (`.supply` in `Game.tsx`). The owner chose this on 28 December 2026 over a rock with every follower on it: the map is what you look at. The hand lies side by side and is swiped; no card lies over another.
+- **History is a button on the map, as in Mordaunted** (`History.tsx`); the owner asked for this on 28 December 2026, after a first one that he found ugly. The map then shows a moment of the game: a band says so, with the cross that goes back, and the move stands between two arrows under the map. Timeline and Log are two more buttons on the map, both off until the player turns them on. A button on the map has its name under its sign, and one that is on is filled.
 - **A shape as well as a colour** tells the factions apart.
 - **A home has a line round it in the colour of its faction's pieces**, with a pale edge as the pieces have (`.edge-home` in `Board.tsx`); the owner chose this on 28 December 2026. The struggle that is now has a heavy pale line on a dark one, and its land is lit (`.edge-now`).
 - Letters have a contrast of at least 4.5 to 1 on what they stand on.

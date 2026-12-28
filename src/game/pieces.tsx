@@ -109,7 +109,7 @@ export function WoodPiece({ theme, faction }: { theme: Theme; faction: Faction }
 }
 
 /** Signs that work the screen: plain lines. */
-export function Sign({ name }: { name: "plus" | "minus" | "whole" | "close" | "menu" | "prev" | "next" }) {
+export function Sign({ name }: { name: "plus" | "minus" | "whole" | "close" | "menu" | "prev" | "next" | "history" | "timeline" | "log" }) {
   const d = {
     plus: "M5 12H19M12 5V19",
     minus: "M5 12H19",
@@ -118,6 +118,10 @@ export function Sign({ name }: { name: "plus" | "minus" | "whole" | "close" | "m
     menu: "M4 7H20M4 12H20M4 17H20",
     prev: "M15 5L8 12L15 19",
     next: "M9 5L16 12L9 19",
+    // A clock that goes back; a line with the moment on it; lines of writing.
+    history: "M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4 4.5V8H7.5M12 8V12L14.5 14",
+    timeline: "M3 12H8M16 12H21M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8",
+    log: "M5 6H19M5 10H19M5 14H19M5 18H13",
   }[name];
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

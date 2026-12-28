@@ -4,7 +4,7 @@ import { BOARD_ASPECT, Board } from "./Board";
 import { CardFace, From, Pile, RisenCard, Tray } from "./Cards";
 import { CardId, FACTIONS, Faction } from "./engine/data";
 import { GameState, Move, Seat, Summon, afterEffect, applyMove, contested, summonsOf, teamsOf } from "./engine/engine";
-import { Log, LookBack, loadLogOpen, storeLogOpen } from "./History";
+import { Log, LookBack, View, loadView, storeView } from "./History";
 import { Modal } from "./Modal";
 import { NewVersion } from "./NewVersion";
 import { Chat, Handover, Invite, Join, Lobby, TimeLeft, listed, useOnlineGame } from "./Online";
@@ -203,7 +203,13 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
   const [back, setBack] = React.useState<number | null>(null);
   const [popup, setPopup] = React.useState<Popup>(null);
   const story = React.useMemo(() => storyOf(states), [states]);
-  const [logOpen, setLogOpen] = React.useState(loadLogOpen);
+  /** What stands under the map while looking back: the timeline, the log, both or neither. */
+  const [view, setView] = React.useState<View>(loadView);
+  const turnOn = (change: Partial<View>) => {
+    const next = { ...view, ...change };
+    setView(next);
+    storeView(next);
+  };
   /** History: the map shows a moment of the game, the last one first. */
   const lookBack = () => {
     setSel(null);
@@ -318,9 +324,7 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
   const struggle = live.events.find((e) => e.t === "struggle");
   /** The map is showing a power struggle: nothing is asked until it has. */
   const settling = popup === "settle";
-  const prompt = looking
-    ? `Looking back: ${back === 0 ? "the start of the game" : `move ${back} of ${states.length - 1}`}.`
-    : settling && struggle?.t === "struggle"
+  const prompt = settling && struggle?.t === "struggle"
       ? struggleText(theme, struggle.region, struggle.result)
     : over
       ? ""
@@ -347,7 +351,7 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
   const up = looking || over ? null : (sel ?? leaving);
 
   return (
-    <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={logOpen ? "" : undefined} data-card-up={sel && !looking ? "" : undefined}>
+    <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={looking && view.log ? "" : undefined} data-card-up={sel && !looking ? "" : undefined}>
       <header className="bar">
         <button className="btn btn-icon" onClick={() => setPopup("menu")} aria-label={online?.unread ? "Menu, new in the chat" : "Menu"} data-menu data-unread={online?.unread ? "" : undefined}>
           <Sign name="menu" />
@@ -355,6 +359,18 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
         {/* The others sit across the table: their courts are above the map, and their pieces come from there. */}
         <Courts theme={theme} state={shown} names={names} seats={names.map((_, i) => i).filter((i) => i !== me)} turn={over ? -1 : seat} deadline={online?.deadline} left={online?.left} />
       </header>
+
+      {looking && (
+        // Looking back: a band says so, with the way back on it.
+        <div className="band" data-band>
+          <p aria-live="polite">
+            <Sign name="history" /> <b>History</b> <span data-prompt>{back === 0 ? "the start of the game" : `move ${back} of ${states.length - 1}`}</span>
+          </p>
+          <button className="band-leave" onClick={() => setBack(null)} aria-label="Back to the game" title="Back to the game" data-leave-history>
+            <Sign name="close" />
+          </button>
+        </div>
+      )}
 
       <div className="map">
         <ZoomPan aspect={BOARD_ASPECT}>
@@ -375,6 +391,26 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
             );
           })}
         </p>
+        {/* The buttons on the map: History, and in it what stands under the map. A sign with its name under it. */}
+        <div className="map-tools">
+          {looking ? (
+            <>
+              <button className="btn tool" aria-pressed={view.time} onClick={() => turnOn({ time: !view.time })} data-timeline-button>
+                <Sign name="timeline" />
+                <span>Timeline</span>
+              </button>
+              <button className="btn tool" aria-pressed={view.log} onClick={() => turnOn({ log: !view.log })} data-log-button>
+                <Sign name="log" />
+                <span>Log</span>
+              </button>
+            </>
+          ) : (
+            <button className="btn tool" onClick={lookBack} disabled={states.length < 2} title="History: look back at every move" data-history>
+              <Sign name="history" />
+              <span>History</span>
+            </button>
+          )}
+        </div>
         {!sel && !looking && last.length > 0 && !over && read !== saved.moves.length && (
           // What the last move did lies over the head of the map, which keeps its size from turn to turn. A tap puts it away.
           <button className="news" onClick={() => setRead(saved.moves.length)} data-news>
@@ -392,23 +428,7 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
         {over && !looking ? (
           <End theme={theme} state={live} names={names} ended={online?.ended ?? null} again={online ? online.rematch.text : "New game"} onNew={online ? online.rematch.go : () => onChange(null)} onLeave={online?.leave} busy={online?.busy} onBack={lookBack} />
         ) : looking ? (
-          <>
-            <div className="turn">
-              <p className="prompt" data-prompt aria-live="polite">
-                {prompt}
-              </p>
-            </div>
-            <LookBack
-              theme={theme}
-              names={names}
-              story={story}
-              at={back}
-              onGo={setBack}
-              logOpen={logOpen}
-              onLog={(open) => (setLogOpen(open), storeLogOpen(open))}
-              onLeave={() => setBack(null)}
-            />
-          </>
+          <LookBack theme={theme} names={names} story={story} at={back} onGo={setBack} view={view} onLeave={() => setBack(null)} />
         ) : (
           // The hand stays where it is. A card taken up rises out of its place in it, over the foot of the map,
           // with beside it what is asked, Back and Confirm; the rest of the hand makes way and comes back with it.
@@ -491,8 +511,8 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
         <div className="mine">
           <Courts theme={theme} state={shown} names={names} seats={[me]} turn={over ? -1 : seat} you={online?.seat} deadline={online?.deadline} left={online?.left} />
         </div>
-        {looking && <Log theme={theme} names={names} story={story} at={back} onGo={setBack} last={live} />}
       </section>
+      {looking && view.log && <Log theme={theme} names={names} story={story} at={back} onGo={setBack} last={live} />}
 
       {popup === "pass" && (
         <Modal title="Decide the region?" onClose={() => setPopup(null)}>
@@ -532,9 +552,6 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
           <div className="menu">
             <button className="btn" onClick={() => (setPopup(null), onRules())}>
               How to play
-            </button>
-            <button className="btn" onClick={lookBack} disabled={states.length < 2}>
-              History
             </button>
             {!online && (
               <button
