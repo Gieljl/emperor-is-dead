@@ -48,12 +48,19 @@ async function play(browser, screen) {
   await shot("2-first-turn");
   let moves = 0;
   let half = false;
-  // The cards of the hand: each shows an edge wide enough to tap, and its name fits on it.
+  // The cards of the hand lie beside each other, none over another, each with its name whole. A hand wider than
+  // the screen is swiped: its last card comes into view.
   const hand = await page.evaluate(() => {
-    const cards = [...document.querySelectorAll("[data-hand] [data-card]")].map((c) => [c.getBoundingClientRect(), c.querySelector(".face-name")]);
-    return { step: cards[1][0].left - cards[0][0].left, right: cards.at(-1)[0].right, names: cards.every(([c, n]) => n.scrollWidth <= n.clientWidth && n.getBoundingClientRect().bottom <= c.bottom) };
+    const box = document.querySelector("[data-hand]");
+    const cards = [...box.querySelectorAll("[data-card]")].map((c) => [c.getBoundingClientRect(), c.querySelector(".face-name")]);
+    const apart = cards.every(([c], i) => !i || c.left >= cards[i - 1][0].right);
+    const names = cards.every(([c, n]) => n.scrollWidth <= n.clientWidth && n.getBoundingClientRect().bottom <= c.bottom);
+    box.scrollLeft = box.scrollWidth;
+    const right = box.querySelector("[data-card]:last-child, .hand-place:last-child [data-card]").getBoundingClientRect().right;
+    box.scrollLeft = 0;
+    return { apart, names, right };
   });
-  if (hand.step < 30 || hand.right > screen.width || !hand.names) throw new Error(`${screen.name}: the hand does not fit: ${JSON.stringify(hand)}`);
+  if (!hand.apart || hand.right > screen.width || !hand.names) throw new Error(`${screen.name}: the hand does not fit: ${JSON.stringify(hand)}`);
   for (; moves < 200; moves++) {
     // The computer may be thinking: wait until the screen asks for something again.
     await page.locator("[data-end], [data-struggle-ok], [data-pass]").first().waitFor();
@@ -71,10 +78,12 @@ async function play(browser, screen) {
       if (await page.locator("[data-pass-yes]").count()) await page.locator("[data-pass-yes]").click();
       continue;
     }
-    // A card that lies under another is tapped on the edge that shows.
+    // A card further along the hand is swiped into view first.
     await page.locator("[data-hand] [data-card]").nth(Math.floor(random() * cards)).click({ position: { x: 12, y: 60 } });
     const map = async () => JSON.stringify(await page.locator(".zoom-box").boundingBox());
     if (screen.height > 640 && was !== (await map())) throw new Error(`${screen.name}: the map moved when a card was taken up`);
+    // The card may come from the edge of the screen: it is looked at once it lies still.
+    await page.evaluate(() => Promise.all((document.querySelector(".risen")?.getAnimations() ?? []).map((a) => a.finished.catch(() => {}))));
     if (!(await risen(page))) throw new Error(`${screen.name}: the card taken up does not fit the screen`);
     if (shots && moves === 3) await page.waitForTimeout(450), await shot("3a-followers-arrive");
     // Tap what is offered until the move can be confirmed.
