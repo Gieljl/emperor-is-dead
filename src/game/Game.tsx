@@ -234,8 +234,8 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
   const [leaving, setLeaving] = React.useState<{ index: number; card: CardId } | null>(null);
   const putBack = () => sel && (setLeaving({ index: sel.index, card: sel.card }), setSel(null));
   const stepBack = () => sel && (sel.summon ? setSel({ ...sel, summon: null, undone: true }) : sel.picks.length ? setSel({ ...sel, picks: sel.picks.slice(0, -1), held: undefined, undone: true }) : putBack());
-  // A card that was only taken up goes back with a tap beside it too. A tap that puts a region back that was
-  // brought near (data-away) is not one. Once something is chosen on it, a tap
+  // A card that was only taken up goes back with a tap beside it too. A tap that brings a region near to
+  // choose a follower in, one in that region (data-held) or one that puts it back (data-away) is not one. Once something is chosen on it, a tap
   // that misses does nothing: Back takes the steps back.
   const bare = !!sel && !looking && !popup && !sel.picks.length && !sel.summon;
   const putBackRef = React.useRef(putBack);
@@ -244,7 +244,7 @@ function Table({ theme, saved, onChange, onRules, onOnline, online }: { theme: T
     if (!bare) return;
     const beside = (e: MouseEvent) => {
       const on = e.target instanceof Element ? e.target : null;
-      if (on && !on.closest("button, a, [role=button], [data-away], .risen, .orders, .popup")) putBackRef.current();
+      if (on && !on.closest("button, a, [role=button], [data-near], [data-held], [data-away], .risen, .orders, .popup")) putBackRef.current();
     };
     // The tap that took the card up was on a button, the card in the hand, so it does not count here.
     document.addEventListener("click", beside);

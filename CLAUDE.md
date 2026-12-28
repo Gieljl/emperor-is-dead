@@ -26,6 +26,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
   - A follower that can be chosen has no ring round it: it hangs over the board and sways a little, and the others are dark.
   - A tap on a follower chooses it at once. A tap on its region brings the region near, large; a tap beside it puts the whole map back.
 - **A shape as well as a colour** tells the factions apart.
+- **A home has a line round it in the colour of its faction's pieces**, with a pale edge as the pieces have (`.edge-home` in `Board.tsx`); the owner chose this on 28 December 2026. The struggle that is now has a heavy pale line on a dark one, and its land is lit (`.edge-now`).
 - Letters have a contrast of at least 4.5 to 1 on what they stand on.
 - A new colour or size gets a name in `src/style/tokens.css` first.
 

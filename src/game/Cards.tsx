@@ -250,7 +250,7 @@ export function Tray({ theme, factions, lying, held, onHold }: TrayProps) {
   );
 }
 
-/** One follower on the card, or the place it left. */
+/** One follower on the card, or the place it left, which is empty: no shadow stays behind (the owner, 28 December 2026). */
 function Lying({ theme, faction, here, nth, fresh }: { theme: Theme; faction: Faction; here: boolean; nth: number; fresh: boolean }) {
   const el = React.useRef<HTMLSpanElement>(null);
   /** How it got here: from the supply, or back from the map. */
@@ -268,6 +268,6 @@ function Lying({ theme, faction, here, nth, fresh }: { theme: Theme; faction: Fa
       <WoodPiece theme={theme} faction={faction} />
     </span>
   ) : (
-    <span className="tray-wood tray-gone" />
+    <span className="tray-wood tray-gone" data-gone />
   );
 }

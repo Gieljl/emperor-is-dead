@@ -67,7 +67,9 @@ button, input { font: inherit; color: inherit; }
 .region-name { font-size: 36px; pointer-events: none; }
 /* A place on the landing rock that is still free: the place of a counter, printed on the stone. */
 .landing-free { fill: rgba(23, 33, 43, 0.35); stroke: var(--pale); stroke-width: 2.5px; }
-.edge-now { fill: none; stroke: var(--pale); stroke-width: 7px; stroke-linejoin: round; pointer-events: none; }
+.edge-home { fill: none; stroke-linejoin: round; pointer-events: none; }
+.edge-now-under { fill: none; stroke: var(--night); stroke-width: 22px; stroke-linejoin: round; pointer-events: none; }
+.edge-now { fill: rgba(247, 232, 196, 0.16); stroke: var(--pale); stroke-width: 13px; stroke-linejoin: round; pointer-events: none; }
 /* A region that can be chosen has come up off the board: its shadow falls beside it, and the rest of the map is dark. Inside its edge a dashed line in the colour of the spice goes slowly round; the line of a chosen region is solid. Only half of each line is seen: the region cuts off the rest. */
 .edge-shade { fill: var(--shade); pointer-events: none; animation: rise var(--slide) ease-out backwards; }
 .edge-choice { fill: rgba(247, 232, 196, 0.1); stroke: var(--night); stroke-width: 28px; stroke-linejoin: round; cursor: pointer; }
@@ -200,7 +202,8 @@ button.tray-place { width: var(--tap); border: 2px dashed var(--pale); backgroun
 button.tray-place[aria-pressed="true"] { border-style: solid; background: var(--lay-chosen); }
 .tray-wood { display: block; width: 38px; height: 41px; flex: none; } /* own size: a piece as large as on the map */
 .wood { display: block; width: 100%; height: 100%; overflow: visible; }
-.tray-gone { width: 26px; height: 18px; margin: 0 6px; border-radius: 50%; background: var(--lay-left); } /* own size: the shadow a piece leaves */
+/* A follower that went to the map leaves nothing on the card: its place stays empty, so that the others keep theirs. */
+.tray-gone { visibility: hidden; }
 /* own time: they come one after another, once the card lies still */
 .tray-in { animation: tray-in var(--flight) cubic-bezier(0.2, 0.7, 0.3, 1) backwards; animation-delay: calc(var(--slide) + var(--nth, 0) * 110ms); }
 .tray-back { animation: tray-back var(--quick) var(--flight) backwards; }
