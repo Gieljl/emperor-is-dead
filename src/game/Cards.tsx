@@ -24,12 +24,18 @@ function groundOf(card: CardId): string {
   return lines.get(card)!;
 }
 
-/** The ground of a card: the home of its faction, or the open sand at night. */
+/**
+ * The open ground of the cards that belong to no faction, each its own hour of the desert, so that they are told
+ * apart in a hand where only a strip of each shows: night, dusk, rock and dawn.
+ */
+const HOUR: Partial<Record<CardId, string>> = { negotiate: "#5b3d2a", manoeuvre: "#3f4d5a", outmanoeuvre: "#4b3350" };
+
+/** The ground of a card: the home of its faction, or the open sand. */
 function Ground({ card }: { card: CardId }) {
   const home = SUPPORT_OF[card];
   return (
     <>
-      <rect x={BOX[0]} y={BOX[1]} width={BOX[2] - BOX[0]} height={BOX[3] - BOX[1]} fill={home ? `url(#home-${home})` : NIGHT} />
+      <rect x={BOX[0]} y={BOX[1]} width={BOX[2] - BOX[0]} height={BOX[3] - BOX[1]} fill={home ? `url(#home-${home})` : (HOUR[card] ?? NIGHT)} />
       <path d={groundOf(card)} fill="none" stroke={home ? NIGHT : SAND} strokeWidth={home ? 0.9 : 0.8} opacity={home ? 0.3 : 0.45} />
     </>
   );
@@ -158,6 +164,10 @@ export function CardFace({ theme, card, text, tray }: { theme: Theme; card: Card
 /** Whether the screen should stand still. */
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** How long a card is on its way up out of the hand, and back into it. The hand makes way in the same time (--slide). */
+const WAY = 250;
+const EASE = "cubic-bezier(0.3, 0, 0.2, 1)";
+
 /** Where a card lay in the hand when it was taken up. */
 export type From = { left: number; top: number; width: number; height: number } | null;
 
@@ -165,19 +175,35 @@ export type From = { left: number; top: number; width: number; height: number } 
  * The card taken up from the hand: it rises out of its place, larger, over the foot of the map, which stays as it is.
  * A card that places followers has them on it: they come from the supply.
  */
-export function RisenCard({ theme, card, from, children }: { theme: Theme; card: CardId; from: From; children?: React.ReactNode }) {
+export function RisenCard({ theme, card, from, leaving, onGone, children }: { theme: Theme; card: CardId; from: From; leaving?: boolean; onGone?: () => void; children?: React.ReactNode }) {
   const box = React.useRef<HTMLDivElement>(null);
+  /** From its place up here to its place in the hand. */
+  const down = () => {
+    const [el, to] = [box.current, box.current?.getBoundingClientRect()];
+    // Its place in the hand as it lies now, if the hand is there: a short phone moves the hand while a card is up.
+    const slot = document.querySelector(".hand-place[data-out] .card")?.getBoundingClientRect();
+    if (slot?.width) from = slot;
+    return el?.animate && from && to?.width && !still() ? `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` : null;
+  };
   React.useLayoutEffect(() => {
-    const el = box.current;
-    if (!el?.animate || !from || still()) return;
-    const to = el.getBoundingClientRect();
-    if (!to.width) return;
-    const rise = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
-    const flight = el.animate([{ transform: rise }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
+    const rise = down();
+    if (!rise) return;
+    const flight = box.current!.animate([{ transform: rise }, { transform: "none" }], { duration: WAY, easing: EASE });
     return () => flight.cancel();
   }, []);
+  // Put back, it goes the same way down, and only then lies in the hand again.
+  const gone = React.useRef(onGone);
+  gone.current = onGone;
+  React.useLayoutEffect(() => {
+    if (!leaving) return;
+    const fall = down();
+    if (!fall) return gone.current?.();
+    const flight = box.current!.animate([{ transform: "none" }, { transform: fall }], { duration: WAY, easing: EASE, fill: "forwards" });
+    flight.onfinish = () => gone.current?.();
+    return () => flight.cancel();
+  }, [leaving]);
   return (
-    <div ref={box} className="risen" data-chosen={card}>
+    <div ref={box} className={leaving ? "risen risen-leaving" : "risen"} data-chosen={leaving ? undefined : card} data-leaving={leaving ? card : undefined}>
       <CardFace theme={theme} card={card} text tray={children} />
     </div>
   );

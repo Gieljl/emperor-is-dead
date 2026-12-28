@@ -90,6 +90,12 @@ describe("the game on screen", () => {
     const close = open();
     people(2);
     click($("[data-start]"));
+    // A card that was only taken up goes back into the hand with a tap beside it.
+    click($("[data-card=assemble]"));
+    expect($("[data-chosen=assemble]")).not.toBeNull();
+    click($(".map"));
+    expect($("[data-chosen]")).toBeNull();
+    expect(all("[data-hand] [data-card]")).toHaveLength(8);
     click($("[data-card=assemble]"));
     // The card is taken up, and its three followers lie on it: the first is taken up to go to the map.
     expect($("[data-hand]")).toBeNull();
@@ -103,6 +109,9 @@ describe("the game on screen", () => {
     click($(".edge-choice"));
     expect($("[data-prompt]")!.textContent).toBe(`Choose a region for 1 Harkonnen${other}.`);
     expect(all("[data-tray]")).toHaveLength(2);
+    // With a follower placed, a tap beside the card leaves it up.
+    click($(".map"));
+    expect($("[data-chosen=assemble]")).not.toBeNull();
     click($("[data-back]"));
     expect($("[data-prompt]")!.textContent).toBe(`Choose a region for 1 Fremen${other}.`);
     // In the order the player wants: the Atreides first, then the Fremen, and the Harkonnen that is left.

@@ -12,7 +12,7 @@ import { Theme } from "./themes/theme";
 /** Beside the map, left and right, lie the cards of the power struggles: this much room for them. */
 const BESIDE = 175;
 /** Above the map lies the supply: this much room for it. */
-const ABOVE = 200;
+const ABOVE = 260;
 /** Under the map the table is bare: a card taken up rises over it, and not over the land. */
 const BELOW = 130;
 /** The width of the whole board, map and cards, to its height. */
@@ -219,11 +219,15 @@ function Fresh({ name, children }: { name: string | undefined; children: React.R
   return <g className={first}>{children}</g>;
 }
 
-/** In the supply the followers of a faction lie in rows of nine, a second row once the first is full. */
-const ROW = 9;
-const LIE = 46;
-/** The tray is wider than the map: it lies over the cards of the struggles too. */
-const WIDER = 140;
+/** In the supply the followers of a faction lie in rows of six, a next row once one is full: the tray is about as wide as the map. */
+const ROW = 6;
+/** From one follower to the next in a row, and from row to row: a clear gap between two pieces. */
+const LIE = 52;
+const ROWS_APART = 50;
+/** Between the followers and the edge of their part of the tray, which is as much as lies between two of them and more. */
+const INSIDE = 30;
+/** Half a piece, to the side and up and down. */
+const HALF = 20;
 
 /**
  * The supply: a tray above the map with the followers no region and no court has, each faction in its own part.
@@ -231,8 +235,9 @@ const WIDER = 140;
  */
 function SupplyTray({ theme, count }: { theme: Theme; count: (f: Faction) => number }) {
   const [w] = ARRAKIS.size;
-  const [left, wide, top, high] = [-WIDER, w + 2 * WIDER, -ABOVE + 44, 128];
-  const part = wide / FACTIONS.length;
+  const part = (ROW - 1) * LIE + 2 * (HALF + INSIDE);
+  const [wide, high] = [part * FACTIONS.length, 2 * ROWS_APART + 2 * (HALF + INSIDE)];
+  const [left, top] = [(w - wide) / 2, -ABOVE + 40];
   return (
     <g aria-label="The supply" data-supply-tray>
       <text x={left + 6} y={top - 12} className="tray-name">
@@ -244,7 +249,7 @@ function SupplyTray({ theme, count }: { theme: Theme; count: (f: Faction) => num
         const n = Math.max(0, count(f));
         const rows = Math.max(1, Math.ceil(n / ROW));
         /** Where the kth follower lies: the rows stand in the middle of the tray. */
-        const place = (k: number) => [left + part * i + (part - (ROW - 1) * LIE) / 2 + (k % ROW) * LIE, top + high / 2 + (Math.floor(k / ROW) - (rows - 1) / 2) * 52];
+        const place = (k: number) => [left + part * i + (part - (ROW - 1) * LIE) / 2 + (k % ROW) * LIE, top + high / 2 + (Math.floor(k / ROW) - (rows - 1) / 2) * ROWS_APART];
         return (
           <g key={f} role="img" aria-label={`${n} ${theme.factions[f].name}`} data-supply={f} data-n={n}>
             {i > 0 && <path d={`M${left + part * i} ${top + 16}V${top + high - 16}`} stroke={PALE} strokeWidth="2" opacity=".25" />}
@@ -254,7 +259,7 @@ function SupplyTray({ theme, count }: { theme: Theme; count: (f: Faction) => num
               </g>
             ))}
             {/* Where the last one was taken from: a follower on its way to a card starts here. */}
-            <circle cx={place(n % (2 * ROW))[0]} cy={place(n % (2 * ROW))[1]} r="18" fill="none" data-supply-from={f} />
+            <circle cx={place(n % (3 * ROW))[0]} cy={place(n % (3 * ROW))[1]} r="18" fill="none" data-supply-from={f} />
           </g>
         );
       })}

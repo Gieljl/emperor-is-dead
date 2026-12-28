@@ -131,7 +131,25 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
   /** Where the card lay in the hand, for its way up. */
   const from = React.useRef<From>(null);
   const pass = () => (live.passes === names.length - 1 ? setPopup("pass") : commit({ t: "pass", seat }));
-  const stepBack = () => sel && setSel(sel.summon ? { ...sel, summon: null, undone: true } : sel.picks.length ? { ...sel, picks: sel.picks.slice(0, -1), held: undefined, undone: true } : null);
+  /** The card on its way back into the hand: it is seen going, and its place in the hand waits for it. */
+  const [leaving, setLeaving] = React.useState<{ index: number; card: CardId } | null>(null);
+  const putBack = () => sel && (setLeaving({ index: sel.index, card: sel.card }), setSel(null));
+  const stepBack = () => sel && (sel.summon ? setSel({ ...sel, summon: null, undone: true }) : sel.picks.length ? setSel({ ...sel, picks: sel.picks.slice(0, -1), held: undefined, undone: true }) : putBack());
+  // A card that was only taken up goes back with a tap beside it too. Once something is chosen on it, a tap
+  // that misses does nothing: Back takes the steps back.
+  const bare = !!sel && !looking && !popup && !sel.picks.length && !sel.summon;
+  const putBackRef = React.useRef(putBack);
+  putBackRef.current = putBack;
+  React.useEffect(() => {
+    if (!bare) return;
+    const beside = (e: MouseEvent) => {
+      const on = e.target instanceof Element ? e.target : null;
+      if (on && !on.closest("button, a, [role=button], .risen, .orders, .popup")) putBackRef.current();
+    };
+    // The tap that took the card up was on a button, the card in the hand, so it does not count here.
+    document.addEventListener("click", beside);
+    return () => document.removeEventListener("click", beside);
+  }, [bare]);
   const onPick = (p: Pick) => {
     if (!sel || looking) return;
     if (!effect) setSel({ ...sel, picks: [...sel.picks, held && p.k === "region" ? { k: "put", region: p.region, faction: held } : p], held: undefined, undone: false });
@@ -162,6 +180,8 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
             : promptText(theme, live, sel.card, sel.picks, step!.choices, held);
 
   const last = live.events.filter((e) => e.t !== "end");
+  /** The card that is out of the hand: taken up, or on its way back. */
+  const up = looking || live.result ? null : (sel ?? leaving);
 
   return (
     <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={logOpen ? "" : undefined} data-card-up={sel && !looking ? "" : undefined}>
@@ -210,50 +230,24 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
               onLeave={() => setBack(null)}
             />
           </>
-        ) : sel ? (
-          // The card rises out of the hand, over the foot of the map. Beside it: what is asked, Back and Confirm.
-          <div className="play play-card">
-            <RisenCard key={sel.index} theme={theme} card={sel.card} from={from.current}>
-              {places && (
-                <Tray
-                  theme={theme}
-                  factions={placedBy(live, sel.card).map((faction) => ({ faction, n: putTogether(live, sel.card, faction) }))}
-                  lying={lying}
-                  held={held}
-                  onHold={(f) => setSel({ ...sel, held: f })}
-                />
-              )}
-            </RisenCard>
-            <div className="orders">
-              <p className="prompt" data-prompt aria-live="polite">
-                {prompt}
-              </p>
-              <div className="row">
-                <button className="btn" onClick={stepBack} data-back>
-                  {sel.picks.length || sel.summon ? "Back" : "Cancel"}
-                </button>
-                <button className="btn btn-main" disabled={!move} onClick={() => move && commit(move)} data-confirm>
-                  Confirm
-                </button>
-              </div>
-            </div>
-          </div>
         ) : (
-          <div className="play">
-            <div className="turn">
-              <p className="prompt" data-prompt aria-live="polite">
-                {prompt}
+          // The hand stays where it is. A card taken up rises out of its place in it, over the foot of the map,
+          // with beside it what is asked, Back and Confirm; the rest of the hand makes way and comes back with it.
+          <div className={up ? "play play-card" : "play"}>
+            <div className="turn" data-away={sel ? "" : undefined}>
+              <p className="prompt" data-prompt={sel ? undefined : ""} aria-live="polite">
+                {sel ? "" : prompt}
               </p>
-              {!computer && !settling && (
+              {!computer && !settling && !sel && (
                 <button className="btn" onClick={pass} data-pass>
                   Pass
                 </button>
               )}
             </div>
             {/* While the computer thinks, the hand of the person at this side of the table stays in view. */}
-            <div className="hand" data-hand data-n={live.players[computer ? me : seat].hand.length}>
+            <div className="hand" data-hand={sel ? undefined : ""} data-away={sel ? "" : undefined} data-n={live.players[computer ? me : seat].hand.length} {...(sel ? { inert: "" } : {})}>
               {live.players[computer ? me : seat].hand.map((card, i) => (
-                <span key={i} className="hand-place">
+                <span key={i} className="hand-place" data-out={up?.index === i ? "" : undefined}>
                   <button
                     className="card"
                     disabled={!!computer || settling}
@@ -261,15 +255,44 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
                     onClick={(e) => {
                       const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
                       from.current = { left, top, width, height };
+                      setLeaving(null);
                       setSel({ index: i, card, picks: [], summon: null });
                     }}
-                    data-card={card}
+                    data-card={sel ? undefined : card}
                   >
                     <CardFace theme={theme} card={card} />
                   </button>
                 </span>
               ))}
             </div>
+            {up && (
+              <RisenCard key={up.index} theme={theme} card={up.card} from={from.current} leaving={!sel} onGone={() => setLeaving(null)}>
+                {sel && places && (
+                  <Tray
+                    theme={theme}
+                    factions={placedBy(live, sel.card).map((faction) => ({ faction, n: putTogether(live, sel.card, faction) }))}
+                    lying={lying}
+                    held={held}
+                    onHold={(f) => setSel({ ...sel, held: f })}
+                  />
+                )}
+              </RisenCard>
+            )}
+            {sel && (
+              <div className="orders">
+                <p className="prompt" data-prompt aria-live="polite">
+                  {prompt}
+                </p>
+                <div className="row">
+                  <button className="btn" onClick={stepBack} data-back>
+                    {sel.picks.length || sel.summon ? "Back" : "Cancel"}
+                  </button>
+                  <button className="btn btn-main" disabled={!move} onClick={() => move && commit(move)} data-confirm>
+                    Confirm
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </footer>

@@ -48,6 +48,8 @@
   --play-h: calc(var(--tap) + var(--gap-2) + var(--hand-h));
   --play-w: 48rem;
   /* The edge of a card that lies over another, and a follower's place on a card: free, taken up, left. */
+  /* The paper round the picture of a card: it sets one card off from the next in a hand. */
+  --card-rim: 2px;
   --card-edge: -2px 0 5px rgba(0, 0, 0, 0.35);
   --lay-open: rgba(247, 232, 196, 0.16);
   --lay-chosen: rgba(247, 232, 196, 0.45);

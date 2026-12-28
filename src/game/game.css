@@ -142,25 +142,29 @@ button, input { font: inherit; color: inherit; }
 .prompt { font-weight: 600; line-height: 1.25; flex: 1; min-width: 0; }
 .prompt:empty { display: none; }
 /* The hand is held as cards are: each lies over the one before it as far as the screen asks, and a hand that has room lies open. */
-.hand { display: flex; height: var(--hand-h); }
+.hand { display: flex; height: var(--hand-h); transition: opacity var(--slide), transform var(--slide); }
+/* While a card is up the rest of the hand makes way, and it comes back as the card does. The place of the card stays empty for it. */
+.hand[data-away] { opacity: 0; transform: translateY(var(--gap-2)); pointer-events: none; }
+.turn[data-away] { visibility: hidden; }
+.hand-place[data-out] .card { visibility: hidden; }
 .hand-place { flex: 0 1 calc(var(--hand-w) + var(--gap-2)); min-width: 0; }
 .hand-place:last-child { flex: none; width: var(--hand-w); }
 
 /* A playing card: the picture of what it does, its name, and its text once it is taken up. */
-.card, .risen { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; background: var(--card); color: var(--card-ink); border: 0; border-radius: var(--corner-card); }
+.card, .risen { display: flex; flex-direction: column; padding: var(--card-rim) var(--card-rim) 0; overflow: hidden; text-align: left; background: var(--card); color: var(--card-ink); border: 0; border-radius: var(--corner-card); }
 .card { width: var(--hand-w); height: var(--hand-h); box-shadow: var(--card-edge); cursor: pointer; transition: transform var(--quick); }
 .card:disabled { cursor: default; filter: brightness(0.82); }
 @media (hover: hover) { .card:hover:not(:disabled) { transform: translateY(calc(-1 * var(--gap-2))); } }
-.face-picture { position: relative; flex: none; display: block; height: 58%; border-bottom: 2px solid var(--card-ink); }
+.face-picture { position: relative; flex: none; display: block; height: 58%; overflow: hidden; border-radius: calc(var(--corner-card) - var(--card-rim)); }
 .face-picture svg { display: block; width: 100%; height: 100%; }
 .face-number { font: 600 22px var(--font); text-anchor: middle; } /* own size: a drawing in its own units */
-.face-name { padding: var(--gap-1) var(--gap-1) 0 6px; font-size: var(--text-xs); line-height: 1.15; }
+.face-name { padding: var(--gap-1) 0 0 var(--card-rim); font-size: var(--text-xs); line-height: 1.15; }
 .risen { position: absolute; left: 0; bottom: 0; width: var(--up-w); height: var(--up-h); transform-origin: 0 0; box-shadow: var(--lifted); }
 .risen .face-picture { height: 38%; }
 .risen .face-name { padding: var(--gap-2) var(--gap-2) 0; font-size: var(--text-m); }
 .face-text { padding: var(--gap-1) var(--gap-2) var(--gap-2); font-size: var(--text-xs); line-height: 1.3; color: var(--card-dim); }
 /* Beside the card: what is asked, Back and Confirm. A long sentence grows upwards, over the foot of the map. */
-.orders { position: absolute; left: calc(var(--up-w) + var(--gap-3)); right: 0; bottom: 0; min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: var(--gap-2); background: var(--night); }
+.orders { animation: orders-in var(--slide) backwards; position: absolute; left: calc(var(--up-w) + var(--gap-3)); right: 0; bottom: 0; min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: var(--gap-2); background: var(--night); }
 .orders .prompt { flex: none; }
 @media (max-width: 359px) { .orders .prompt { font-size: var(--text-s); } }
 .orders .row { justify-content: flex-start; }
@@ -179,7 +183,8 @@ button.tray-place[aria-pressed="true"] { border-style: solid; background: var(--
 .tray-back { animation: tray-back var(--quick) var(--flight) backwards; }
 @keyframes tray-in { 0% { transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--small, 0.45)); opacity: 0; } 12% { opacity: 1; } }
 @keyframes tray-back { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .tray-in, .tray-back { animation: none; } .card { transition: none; } }
+@keyframes orders-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tray-in, .tray-back, .orders { animation: none; } .card, .hand { transition: none; } }
 /* On a phone the card rises over the corner of the map where its tools are. They would hide land higher up: two fingers zoom there. */
 @media (max-width: 719px) and (min-height: 521px) { .table[data-card-up] .zoom-tools { visibility: hidden; } }
 /* A short phone has no table under the map to rise over: there the foot grows with the card, so that no land lies under it. */

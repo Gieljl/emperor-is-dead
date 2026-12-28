@@ -205,7 +205,16 @@ async function cards(browser, screen) {
     if (!(await risen(page))) throw new Error(`${screen.name}: ${name} taken up does not fit the screen`);
     if (screen.height > 640 && (await map()) !== was) throw new Error(`${screen.name}: the map moved when ${name} was taken up`);
     await shot(name);
-    await page.locator("[data-back]").click();
+    // Back into the hand: with the button, or with a tap beside the card, on the table at the head of the map.
+    if (i % 2) await page.locator("[data-back]").click();
+    else {
+      const box = await page.locator(".map").boundingBox();
+      await page.mouse.click(box.x + 6, box.y + 6);
+    }
+    if (shots && name === "assemble") await page.waitForTimeout(110), await shot("back-to-hand");
+    await page.locator("[data-hand]").waitFor();
+    await page.waitForFunction(() => !document.querySelector(".risen"));
+    if ((await page.locator("[data-hand] [data-card]").count()) !== names.length) throw new Error(`${screen.name}: ${name} did not go back into the hand`);
   }
   // Assemble: the followers come from the supply, and the last of them goes to the map first.
   const supply = () => page.locator("[data-supply]").evaluateAll((list) => list.map((n) => Number(n.dataset.n)));
