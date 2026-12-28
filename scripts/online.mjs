@@ -56,8 +56,9 @@ async function act(page, n) {
     await page.locator("[data-struggle-ok]").click();
     return true;
   }
-  if (!(await page.locator("[data-hand]:not([aria-busy])").count())) return false;
-  const cards = await page.locator("[data-hand] [data-card]").count();
+  // The hand stays in view while the friend plays: Pass is there when this player is asked.
+  if (!(await page.locator("[data-pass]:enabled").count())) return false;
+  const cards = await page.locator("[data-hand] [data-card]:enabled").count();
   if (!cards || random() < 0.4) {
     // Now and then: pass on, so that the server passes for this player.
     const on = page.locator("[data-pass-on]");
@@ -67,12 +68,19 @@ async function act(page, n) {
       if (await page.locator("[data-pass-yes]").count()) await page.locator("[data-pass-yes]").click();
     }
   } else {
-    await page.locator("[data-hand] [data-card]").nth(Math.floor(random() * cards)).click();
+    // A card that lies under another is tapped on the edge that shows.
+    await page.locator("[data-hand] [data-card]:enabled").nth(Math.floor(random() * cards)).click({ position: { x: 12, y: 60 } });
     for (let taps = 0; taps < 12; taps++) {
       if (await page.locator("[data-confirm]:enabled").count()) break;
+      // The followers on the card go to the map in any order: now and then another one first.
+      const others = await page.locator("[data-take][aria-pressed=false]").all();
+      if (others.length && random() < 0.5) await any(others).click();
+      // A piece is tapped where it lies, not on its way there.
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.effect?.target?.closest?.(".board")).map((a) => a.finished.catch(() => {}))));
       const offered = await page.locator(".edge-choice, .piece-choice").all();
-      if (!offered.length) throw new Error(`nothing to tap: ${await page.locator("[data-prompt]").innerText()}`);
+      if (!offered.length) throw new Error(`nothing to tap: ${await page.locator("[data-prompt]").last().innerText()}`);
       const tap = any(offered);
+      // A region is tapped on its name: the middle of its outline may lie outside it.
       const region = await tap.getAttribute("data-region");
       const box = await (region ? page.locator(`[data-name="${region}"]`) : tap).boundingBox();
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -80,7 +88,7 @@ async function act(page, n) {
     await page.locator("[data-confirm]").click();
   }
   // The move is with the server when the hand is gone, or asked for again.
-  await page.locator("[data-hand]:not([aria-busy]), [data-standing], [data-end], [data-struggle-ok]").first().waitFor();
+  await page.locator("[data-pass]:enabled, [data-standing], [data-end], [data-struggle-ok]").first().waitFor();
   return true;
 }
 
@@ -109,7 +117,7 @@ async function play(browser, table) {
   await guest.locator("[data-join-yes]").click();
   // Both are at the table, and one of them is asked to play.
   await Promise.all([host, guest].map((p) => p.locator("[data-prompt]").waitFor()));
-  await Promise.all([host, guest].map((p) => p.locator("[data-hand], [data-standing]").first().waitFor()));
+  await Promise.all([host, guest].map((p) => p.locator("[data-pass], [data-standing]").first().waitFor()));
   await host.shot("4-table");
   await guest.shot("4-table");
 

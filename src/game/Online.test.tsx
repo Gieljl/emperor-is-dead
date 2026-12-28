@@ -129,7 +129,7 @@ const games = () => JSON.parse(localStorage.getItem(LIST_KEY) ?? "[]") as Online
 const prompt = () => $("[data-prompt]")!.textContent;
 /** Play the first card in hand, by tapping the first thing offered. */
 async function playCard() {
-  await click($("[data-hand] [data-card]"));
+  await click($("[data-hand] [data-card]:not([disabled])"));
   for (let taps = 0; taps < 12 && $("[data-confirm]")!.hasAttribute("disabled"); taps++) await click($(".edge-choice, .piece-choice"));
   await click($("[data-confirm]"));
 }
@@ -208,14 +208,16 @@ describe("online on screen", () => {
     await playCard();
     expect(matches.get(id)!.moves).toHaveLength(1);
     expect(prompt()).toBe("Waiting for Sanne.");
-    expect($("[data-hand]")).toBeNull();
+    // The hand stays in view, and waits.
+    expect(all("[data-hand] [data-card]").every((c) => c.hasAttribute("disabled"))).toBe(true);
+    expect($("[data-pass]")).toBeNull();
     // The clock of whoever is on turn is in their court.
     expect($("[data-court='1'] .clock")!.textContent).toMatch(/^\d+:\d\d$/);
     expect(games()[0]).toMatchObject({ myTurn: false, status: "playing", names: ["Giel", "Sanne"] });
 
     await friend(id, (m, s) => play(m, s, { t: "pass", seat: s }, Date.now()));
     expect(prompt()).toBe("Your turn: play a card or pass.");
-    expect($("[data-news]")!.textContent).toBe("Sanne passes.");
+    expect($("[data-news]")!.textContent!.trim()).toBe("Sanne passes.");
     expect(games()[0].myTurn).toBe(true);
     close();
   });
@@ -290,7 +292,7 @@ describe("online on screen", () => {
     const m = matches.get(id)!;
     for (let i = 0; i < 60 && !m.result; i++) {
       if ($("[data-struggle-ok]")) await click($("[data-struggle-ok]"));
-      else if ($("[data-hand] [data-card]")) await playCard();
+      else if ($("[data-hand] [data-card]:not([disabled])")) await playCard();
       else await friend(id, (mm, s) => play(mm, s, { t: "pass", seat: s }, Date.now()));
     }
     expect(m.result).toMatchObject({ by: "game" });
