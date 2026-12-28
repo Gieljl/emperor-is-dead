@@ -4,7 +4,7 @@ import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
 import { GROUND, NIGHT, PALE, PIECE, groundMarkup, regionPath } from "./map/draw";
 import { STEP } from "./map/places";
-import { Scene, laidOut, moved } from "./play/scene";
+import { Scene, between, laidOut, moved } from "./play/scene";
 import { Pick, samePick } from "./play/picks";
 import { Theme } from "./themes/theme";
 
@@ -16,6 +16,8 @@ const SLANT = 0.85;
 const BESIDE = 130;
 /** The width of the whole board, map and cards, to its height. */
 export const BOARD_ASPECT = (ARRAKIS.size[0] + 2 * BESIDE) / ARRAKIS.size[1];
+/** How long a card is shown on the map before its follower goes to the court. Tests set it to 0. */
+export const tempo = { card: 1200 };
 /** A decided region's disc lies this far under its name. */
 const UNDER = 76;
 
@@ -36,7 +38,6 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
   const [w, h] = ARRAKIS.size;
   // The land is a large drawing that never changes: React leaves it alone.
   const ground = React.useMemo(() => ({ __html: groundMarkup() }), []);
-  const now = state.result ? null : contested(state);
   const can = (p: Pick) => choices.some((c) => samePick(c, p));
   const is = (p: Pick) => chosen.some((c) => samePick(c, p));
   const press = (p: Pick) => ({
@@ -49,8 +50,9 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
   // The pieces as they lie, and which of them are on their way: see scene.ts.
   const svg = React.useRef<SVGSVGElement>(null);
   const [scene, setScene] = React.useState<Scene>(() => laidOut(state));
-  let shown = scene;
-  if (scene.state !== state) {
+  /** The position to come, while the card of its move is shown first. */
+  const coming = React.useRef<GameState | null>(null);
+  const places = () => {
     /** The middle of something on the screen, on the map: where pieces come from and go to. */
     const at = (selector: string): [number, number] => {
       const el = document.querySelector(selector)?.getBoundingClientRect();
@@ -61,9 +63,35 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
     };
     // A card being played lies under the map; a move that was made comes from its player's court.
     const court = () => at(`[data-court="${seat}"]`);
-    shown = moved(scene, state, () => (document.querySelector("[data-chosen]") ? at("[data-chosen]") : court()), court);
+    return [() => (document.querySelector("[data-chosen]") ? at("[data-chosen]") : court()), court, () => at("[data-supply]")] as const;
+  };
+  let shown = scene;
+  if (scene.state !== state && coming.current !== state) {
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mid = tempo.card > 0 && !still ? between(scene.state, state) : null;
+    coming.current = mid ? state : null;
+    shown = moved(scene, mid ?? state, ...places());
     setScene(shown);
   }
+  React.useEffect(() => {
+    if (!coming.current) return;
+    const timer = setTimeout(() => {
+      const next = coming.current;
+      coming.current = null;
+      if (next) setScene((s) => moved(s, next, ...places()));
+    }, tempo.card);
+    return () => clearTimeout(timer);
+  }, [scene]);
+  // What lies on the map now: the position asked for, or the one shown before it.
+  const view = shown.state;
+  const now = view.result ? null : contested(view);
+  // Only what changes after the first drawing moves: a game that is opened lies still.
+  const begun = React.useRef(false);
+  React.useEffect(() => void (begun.current = true), []);
+  const was = React.useRef(view.order);
+  const before = was.current;
+  React.useEffect(() => void (was.current = view.order));
+  const line = shown.pieces.find((p) => p.slid && p.from);
   const wood = (f: Faction) => {
     const c = theme.factions[f].color;
     return [mix(c, "#000000", 0.2), mix(c, "#000000", 0.35), mix(c, "#000000", 0.65)];
@@ -101,19 +129,22 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
         );
       })}
       {REGIONS.map((r) => {
-        const result = state.regions[r].result;
+        const result = view.regions[r].result;
         const [x, y0] = ARRAKIS.spots[r].name;
         return (
           result && (
             <g key={r} transform={`translate(${x} ${y0 + UNDER})`} className="disc" data-disc={r}>
-              <Disc theme={theme} result={result} />
+              <Fresh name={begun.current ? "disc-drop" : undefined}>
+                <Disc theme={theme} result={result} />
+              </Fresh>
             </g>
           )
         );
       })}
+      {line && <line key={line.id} className="swap-line" x1={line.from![0]} y1={line.from![1]} x2={line.x} y2={line.y} />}
       {shown.gone.map((g) => (
         <g key={`gone-${g.id}`} className="piece" style={{ transform: `translate(${g.x}px, ${g.y}px)` }}>
-          <g className={g.to ? "piece-leave" : "piece-fade"} style={g.to ? ({ "--dx": g.to[0] - g.x, "--dy": g.to[1] - g.y } as React.CSSProperties) : undefined}>
+          <g className={!g.to ? "piece-fade" : g.kind === "supply" ? "piece-store" : "piece-summon"} style={g.to ? ({ "--dx": g.to[0] - g.x, "--dy": g.to[1] - g.y } as React.CSSProperties) : undefined}>
             <Block theme={theme} faction={g.faction} />
           </g>
         </g>
@@ -124,7 +155,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
         const name = `${theme.factions[p.faction].name} in ${theme.regions[p.region]}`;
         return (
           <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={open ? "piece piece-choice" : "piece"} data-piece={`${p.region}:${p.faction}`} aria-label={open ? name : undefined} {...(open ? press(pick) : {})}>
-            <g className={p.from ? "piece-arrive" : undefined} style={p.from ? ({ "--dx": p.from[0] - p.x, "--dy": p.from[1] - p.y } as React.CSSProperties) : undefined}>
+            <g className={!p.from ? undefined : p.slid ? "piece-slide" : "piece-arrive"} style={p.from ? ({ "--dx": p.from[0] - p.x, "--dy": p.from[1] - p.y } as React.CSSProperties) : undefined}>
               {/* Room for a finger round the piece. */}
               <circle r={STEP / 2} fill="transparent" />
               {(open || is(pick)) && <circle r={STEP / 2 - 1} cy="3" className={is(pick) ? "ring-chosen" : "ring-choice"} />}
@@ -136,20 +167,23 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
           </g>
         );
       })}
-      <Ship theme={theme} n={unstable(state)} />
-      {state.order.map((r, i) => {
+      <Ship theme={theme} n={unstable(view)} />
+      {view.order.map((r, i) => {
         // The round cards of the struggles, in their order: four down the left of the map, four down the right.
         const pick: Pick = { k: "region", region: r };
-        const result = state.regions[r].result;
+        const result = view.regions[r].result;
         const open = can(pick);
+        const from = before.indexOf(r);
         const x = i < 4 ? -BESIDE / 2 : w + BESIDE / 2;
         const y = 140 + (i % 4) * 270;
         const words = theme.regions[r].split(" ");
         const lines = words.length > 2 ? [words.slice(0, -1).join(" "), words.at(-1)!] : words;
-        const said = `Struggle ${i + 1}: ${theme.regions[r]}${result ? `, ${result === "unstable" ? "unstable" : theme.factions[result].name}` : ""}${state.negotiated.includes(r) ? ", marked" : ""}`;
+        const said = `Struggle ${i + 1}: ${theme.regions[r]}${result ? `, ${result === "unstable" ? "unstable" : theme.factions[result].name}` : ""}${view.negotiated.includes(r) ? ", marked" : ""}`;
         return (
-          <g key={r} transform={`translate(${x} ${y})`} className={open ? "round round-choice" : "round"} data-order={r} data-at={i + 1} aria-label={said} {...(open ? press(pick) : {})}>
+          <g key={r} style={{ transform: `translate(${x}px, ${y}px)` }} className={open ? "round round-choice" : "round"} data-order={r} data-at={i + 1} aria-label={said} {...(open ? press(pick) : {})}>
             <title>{said}</title>
+            {/* A card that changes places comes off the board: one passes over, the other under. */}
+            <Fresh key={i} name={from < 0 || from === i ? undefined : from < i ? "round-over" : "round-under"}>
             <circle r="50" cx="3" cy="5" fill="#0b1014" fillOpacity=".45" />
             <circle r="50" fill={GROUND[r].light} stroke={PALE} strokeWidth="5" opacity={result ? 0.45 : 1} />
             {r === now && <circle r="60" className="round-now" />}
@@ -164,17 +198,28 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
                 {i + 1}
               </text>
             )}
-            {!result && state.negotiated.includes(r) && <circle cx="37" cy="-37" r="12" fill={NIGHT} stroke={PALE} strokeWidth="4" />}
+            {!result && view.negotiated.includes(r) && (
+              <Fresh name={begun.current ? "mark-drop" : undefined}>
+                <circle cx="37" cy="-37" r="12" fill={NIGHT} stroke={PALE} strokeWidth="4" />
+              </Fresh>
+            )}
             {lines.map((line, k) => (
               <text key={k} y={86 + k * 26} className="round-name">
                 {line}
               </text>
             ))}
+            </Fresh>
           </g>
         );
       })}
     </svg>
   );
+}
+
+/** A part of the drawing that moves when it comes: how is settled once, so that drawing the map again does not stop it. */
+function Fresh({ name, children }: { name: string | undefined; children: React.ReactNode }) {
+  const [first] = React.useState(name);
+  return <g className={first}>{children}</g>;
 }
 
 /** A colour a part of the way to another: "#rrggbb" both. */

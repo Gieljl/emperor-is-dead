@@ -4,11 +4,12 @@ import { makeRng } from "../engine/rng";
 import { inside } from "../map/geometry";
 import { shapeOf } from "../map/draw";
 import { STEP, placesOf } from "../map/places";
-import { Scene, laidOut, moved } from "./scene";
+import { Scene, between, laidOut, moved } from "./scene";
 
 const HAND: [number, number] = [500, 1500];
 const COURT: [number, number] = [1200, 100];
-const step = (scene: Scene, s: GameState) => moved(scene, s, () => HAND, () => COURT);
+const SUPPLY: [number, number] = [0, 1500];
+const step = (scene: Scene, s: GameState) => moved(scene, s, () => HAND, () => COURT, () => SUPPLY);
 /** Every follower of the rules is one piece, and no two pieces of a region lie on one place. */
 function sound(scene: Scene) {
   for (const r of REGIONS) {
@@ -53,12 +54,38 @@ describe("the pieces on the map", () => {
     const born = swapped.pieces.filter((p) => p.from);
     expect(born).toHaveLength(2);
     for (const p of born) expect(before.pieces.some((q) => q.faction === p.faction && q.x === p.from![0] && q.y === p.from![1])).toBe(true);
+    // They slid over the map: the screen draws the line of the swap for them.
+    expect(born.every((p) => p.slid)).toBe(true);
     expect(swapped.gone).toHaveLength(0);
     const summon = summonsOf(swapped.state)[0];
     const done = step(swapped, applyMove(s, { t: "play", seat: 0, card: "manoeuvre", effect: swap, summon }));
     sound(done);
-    expect(done.gone).toMatchObject([{ faction: summon.faction, to: COURT }]);
+    expect(done.gone).toMatchObject([{ faction: summon.faction, to: COURT, kind: "court" }]);
     expect(done.pieces.some((p) => p.from)).toBe(false);
+  });
+  it("shows a whole move in two steps: the card first, then the follower to the court", () => {
+    const s = newGame(2, 3);
+    const effect = effectsOf(s, 0, "manoeuvre").find((e) => e.t === "swap" && e.give !== e.take[0])!;
+    const summon = summonsOf(afterEffect(s, effect))[0];
+    const next = applyMove(s, { t: "play", seat: 0, card: "manoeuvre", effect, summon });
+    expect(between(s, next)).toEqual(afterEffect(s, effect));
+    // Nothing lies between a position and itself, a pass, or a position that is not the one before.
+    expect(between(next, next)).toBeNull();
+    expect(between(s, applyMove(s, { t: "pass", seat: 0 }))).toBeNull();
+    expect(between(newGame(2, 4), next)).toBeNull();
+    const negotiate = effectsOf(s, 0, "negotiate")[0];
+    const after = applyMove(s, { t: "play", seat: 0, card: "negotiate", effect: negotiate, summon });
+    expect(between(s, after)?.order).toEqual(after.order);
+  });
+  it("after a power struggle the disc is new and the followers go to the supply", () => {
+    let s = newGame(2, 3);
+    const before = laidOut(s);
+    s = applyMove(applyMove(s, { t: "pass", seat: 0 }), { t: "pass", seat: 1 });
+    const after = step(before, s);
+    sound(after);
+    expect(after.cleared).toEqual([s.order[0]]);
+    expect(after.gone).toHaveLength(4);
+    for (const g of after.gone) expect(g).toMatchObject({ kind: "supply", to: SUPPLY });
   });
   it("keeps every follower as one piece through whole games, also past struggles", () => {
     for (let seed = 1; seed <= 20; seed++) {
