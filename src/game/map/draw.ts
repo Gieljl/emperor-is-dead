@@ -53,39 +53,11 @@ export const LANDING: Point[] = [
 ];
 /** The outline of the landing rock as points. */
 export const landingRock = (): Point[] => rock;
-/**
- * The store: a second rock, in the sand off the north-east coast, where the followers wait that no region and no
- * court has. It is land of its own, drawn as the landing rock is.
- */
-const store = raggedRing(
-  [
-    [690, -170],
-    [722, -272],
-    [900, -290],
-    [1084, -280],
-    [1160, -196],
-    [1150, -80],
-    [1020, -36],
-    [820, -40],
-    [708, -72],
-  ],
-  307,
-);
-/** The outline of the store as points. */
-export const storeRock = (): Point[] => store;
-/**
- * Where the followers of the store lie, well within its edge: its name, the first of the first row, how far to the
- * next and to the next row, and how many lie in a row before they move closer together.
- */
-export const STORE = { name: [926, -250] as Point, first: [794, -208] as Point, step: 44, rows: 50, row: 7 };
-/** The place of the kth follower of the ith faction among n in the store. */
-export const inStore = (i: number, k: number, n: number): Point => [STORE.first[0] + k * Math.min(STORE.step, ((STORE.row - 1) * STORE.step) / Math.max(1, n - 1)), STORE.first[1] + i * STORE.rows];
 /** The box round a rock: only inside it is a point looked at more closely. */
 const boxOf = (ring: Point[]) => [Math.min(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[1]))] as const;
 /** The rocks off the coast, each with its name in the drawing, its box and the hills of its lines. */
 const ROCKS = [
   { id: "rock", ring: rock, box: boxOf(rock), seed: 61 },
-  { id: "store", ring: store, box: boxOf(store), seed: 83 },
 ];
 const onRock = (x: number, y: number) => ROCKS.some(({ ring, box }) => x >= box[0] && y >= box[1] && x <= box[2] && y <= box[3] && inside([x, y], ring));
 const STONE = { light: "#5d6b78", dark: "#36424e" };

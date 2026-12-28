@@ -52,6 +52,9 @@
   --up-w: 166px;
   --up-h: 232px;
   --play-h: calc(var(--tap) + var(--gap-2) + var(--hand-h));
+  /* The line of the supply in the corner of the map: the news of a move stands under it. */
+  --supply-h: 2.25rem;
+  --supply-w: 4rem;
   --play-w: 54rem;
   /* The edge of a card that lies over another, and a follower's place on a card: free, taken up, left. */
   /* The paper round the picture of a card: it sets one card off from the next in a hand. */

@@ -2,7 +2,7 @@ import * as React from "react";
 import { FACTIONS, Faction, HOME, REGIONS, RegionId } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
-import { GROUND, LANDING, NIGHT, PALE, PIECE, STORE, groundMarkup, inStore, regionPath, shapeOf } from "./map/draw";
+import { GROUND, LANDING, NIGHT, PALE, PIECE, groundMarkup, regionPath, shapeOf } from "./map/draw";
 import { STEP } from "./map/places";
 import { Block, SLANT } from "./pieces";
 import { Scene, between, laidOut, moved } from "./play/scene";
@@ -12,8 +12,8 @@ import { ZoomTo } from "./ZoomPan";
 
 /** Beside the map, left and right, lie the cards of the power struggles: this much room for them. */
 const BESIDE = 175;
-/** Above the map is open sand, with the rock of the supply off the north-east coast: this much room for it. */
-const ABOVE = 305;
+/** Above the map is open sand: room for the line of the supply in the corner of the view, and for the news of a move. */
+const ABOVE = 120;
 /** Under the map the table is bare: a card taken up rises over it, and not over the land. */
 const BELOW = 130;
 /** The width of the whole board, map and cards, to its height. */
@@ -39,8 +39,6 @@ interface Props {
   seat: number;
   /** A step of the card in hand was taken back: its pieces go back where they came from. */
   back?: boolean;
-  /** How many followers of a faction lie in the supply. */
-  supply: (f: Faction) => number;
 }
 
 /**
@@ -48,7 +46,7 @@ interface Props {
  * a dashed edge can be chosen, a solid one is chosen. A follower is tapped itself, or its region
  * first: that brings the region near, and a tap beside it puts the map back.
  */
-export function Board({ theme, state, choices, chosen, onPick, seat, back, supply }: Props) {
+export function Board({ theme, state, choices, chosen, onPick, seat, back }: Props) {
   const [w, h] = ARRAKIS.size;
   // The land is a large drawing that never changes: React leaves it alone.
   const ground = React.useMemo(() => ({ __html: groundMarkup() }), []);
@@ -104,7 +102,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back, suppl
       const lying = document.querySelectorAll(`[data-tray="${f}"]`);
       return at(lying[nth] ?? lying[0]) ?? (back ? court() : card());
     };
-    // The followers of a region that was decided go back to the tray above the map.
+    // The followers of a region that was decided go back to the supply, in the corner of the view.
     const supply = () => at(find("[data-supply-tray]")) ?? court();
     return [hand, back ? card : court, supply] as const;
   };
@@ -178,7 +176,6 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back, suppl
           </clipPath>
         ))}
       </defs>
-      <SupplyTray theme={theme} count={supply} />
       {/* A home has a line round it in the colour of its faction's pieces, with a pale edge as they have. */}
       {FACTIONS.map((f) => (
         <g key={f} className="edge-home" data-home={HOME[f]} clipPath={`url(#within-${HOME[f]})`}>
@@ -325,35 +322,6 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back, suppl
 function Fresh({ name, children }: { name: string | undefined; children: React.ReactNode }) {
   const [first] = React.useState(name);
   return <g className={first}>{children}</g>;
-}
-
-/**
- * The supply: a rock of its own off the north-east coast (the store in draw.ts), with the followers no region and
- * no court has, a row for each faction. Those a card places are taken from here, the last one first.
- */
-function SupplyTray({ theme, count }: { theme: Theme; count: (f: Faction) => number }) {
-  return (
-    <g aria-label="The supply" data-supply-tray>
-      <text x={STORE.name[0]} y={STORE.name[1]} className="round-name">
-        Supply
-      </text>
-      {FACTIONS.map((f, i) => {
-        const n = Math.max(0, count(f));
-        // The one a card took lay at the end of the row: a follower on its way to a card starts there.
-        const from = inStore(i, n, n + 1);
-        return (
-          <g key={f} role="img" aria-label={`${n} ${theme.factions[f].name}`} data-supply={f} data-n={n}>
-            {Array.from({ length: n }, (_, k) => (
-              <g key={k} transform={`translate(${inStore(i, k, n).join(" ")})`}>
-                <Block theme={theme} faction={f} />
-              </g>
-            ))}
-            <circle cx={from[0]} cy={from[1]} r="18" fill="none" data-supply-from={f} />
-          </g>
-        );
-      })}
-    </g>
-  );
 }
 
 /** The disc on a decided region: a wooden counter with the sign of the faction that holds it, or a cross. */
