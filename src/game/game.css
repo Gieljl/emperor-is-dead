@@ -57,8 +57,8 @@ button, input { font: inherit; color: inherit; }
 .region-name { font-size: 36px; pointer-events: none; }
 /* A place on the landing rock that is still free: the place of a counter, printed on the stone. */
 .landing-free { fill: rgba(23, 33, 43, 0.35); stroke: var(--pale); stroke-width: 2.5px; }
-.edge-now-under { fill: none; stroke: var(--night); stroke-width: 15px; stroke-linejoin: round; pointer-events: none; }
-.edge-now { fill: none; stroke: var(--pale); stroke-width: 7px; stroke-linejoin: round; pointer-events: none; }
+.edge-now-under { fill: none; stroke: var(--night); stroke-width: 22px; stroke-linejoin: round; pointer-events: none; }
+.edge-now { fill: rgba(247, 232, 196, 0.16); stroke: var(--pale); stroke-width: 13px; stroke-linejoin: round; pointer-events: none; }
 .edge-choice { fill: rgba(247, 232, 196, 0.16); stroke: var(--pale); stroke-width: 9px; stroke-dasharray: 22 16; stroke-linejoin: round; cursor: pointer; }
 .edge-choice:hover { fill: rgba(247, 232, 196, 0.32); }
 .edge-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--pale); stroke-width: 9px; stroke-linejoin: round; pointer-events: none; }
