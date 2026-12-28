@@ -1,19 +1,20 @@
 import * as React from "react";
 import { chooseMove } from "./ai/ai";
 import { BOARD_ASPECT, Board } from "./Board";
-import { CardFace, From, RisenCard, Tray } from "./Cards";
+import { CardFace, From, Pile, RisenCard, Tray } from "./Cards";
 import { CardId, FACTIONS, Faction } from "./engine/data";
 import { GameState, Move, Summon, afterEffect, applyMove, contested, summonsOf, teamsOf } from "./engine/engine";
 import { Log, LookBack, loadLogOpen, storeLogOpen } from "./History";
 import { Modal } from "./Modal";
 import { NewVersion } from "./NewVersion";
+import { News } from "./News";
 import { PieceIcon, Sign, Woods } from "./pieces";
 import { Pick, nextPicks, onCard, placedBy, previewOf, putTogether, waysOf } from "./play/picks";
 import { storyOf } from "./play/story";
 import { Rulebook } from "./Rulebook";
 import { Saved, loadSaved, replay, storeSaved } from "./saved";
 import { Setup } from "./Setup";
-import { eventText, leaderText, promptText, resultText, struggleText } from "./text";
+import { leaderText, promptText, resultText, struggleText } from "./text";
 import { Theme } from "./themes/theme";
 import { ZoomPan } from "./ZoomPan";
 
@@ -160,7 +161,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
             ? `${effect.t === "none" ? `${theme.cards[sel.card].name} has no effect now. ` : ""}Choose a follower to summon to your court.`
             : promptText(theme, live, sel.card, sel.picks, step!.choices, held);
 
-  const last = live.events.filter((e) => e.t !== "end").map((e) => eventText(theme, names, e, live));
+  const last = live.events.filter((e) => e.t !== "end");
 
   return (
     <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={logOpen ? "" : undefined} data-card-up={sel && !looking ? "" : undefined}>
@@ -184,7 +185,7 @@ function Table({ theme, saved, onChange, onRules }: { theme: Theme; saved: Saved
       {!sel && !looking && last.length > 0 && !live.result && read !== saved.moves.length && (
         // What the last move did lies over the head of the map, which keeps its size from turn to turn. A tap puts it away.
         <button className="news" onClick={() => setRead(saved.moves.length)} data-news>
-          {last.join(" ")}
+          <News theme={theme} names={names} events={last} />
         </button>
       )}
 
@@ -372,6 +373,7 @@ function Courts({ theme, state, names, seats, turn }: { theme: Theme; state: Gam
           <small className="court-cards">
             {p.hand.length} {p.hand.length === 1 ? "card" : "cards"}
           </small>
+          <Pile theme={theme} played={p.played} />
           <span className="court-row">
             {FACTIONS.map((f) => (
               <span key={f} className="court-n" aria-label={`${p.court[f]} ${theme.factions[f].name}`}>

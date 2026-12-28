@@ -108,8 +108,15 @@ button, input { font: inherit; color: inherit; }
 
 /* The courts. */
 .courts { display: flex; gap: var(--gap-2); overflow-x: auto; flex: 1; min-width: 0; }
-.court { flex: 1; min-width: 8.5rem; padding: var(--gap-1) var(--gap-3); border: 1px solid var(--line); border-radius: var(--corner); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--gap-2); }
-.court-row { grid-column: 1 / -1; }
+.court { flex: 1; min-width: 11rem; padding: var(--gap-1) var(--gap-3); border: 1px solid var(--line); border-radius: var(--corner); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 2px var(--gap-2); }
+.court-row { grid-column: 1 / 3; grid-row: 2; }
+/* The cards a player played: the last one face up, and how many on a tab that sticks out from behind the pile. */
+.pile { grid-column: 3; grid-row: 1 / span 2; align-self: center; position: relative; display: block; padding-right: var(--pile-tab); margin-left: var(--gap-1); }
+.pile-card { position: relative; display: block; width: var(--pile-w); height: var(--pile-h); overflow: hidden; background: var(--card); border-radius: var(--corner-pile); }
+.pile-card svg { display: block; width: 100%; height: 62%; border-bottom: 1px solid var(--card-ink); }
+.pile-more { box-shadow: var(--pile-under); }
+.pile-none { background: none; border: 1px solid var(--line); }
+.pile-n { position: absolute; right: 0; top: var(--gap-1); width: calc(var(--pile-tab) + var(--gap-1)); height: 1.25rem; padding-right: var(--gap-1); display: grid; place-items: center end; background: var(--card); color: var(--card-ink); border-radius: 0 var(--corner-pile) var(--corner-pile) 0; font: 600 var(--text-xs)/1 var(--font); font-variant-numeric: tabular-nums; }
 .court-turn { border-color: var(--sand); background: var(--night-raised); }
 /* Words for a screen reader only. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -124,6 +131,10 @@ button, input { font: inherit; color: inherit; }
 .court-row { display: flex; gap: var(--gap-3); align-items: center; white-space: nowrap; }
 .court-n { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .piece-icon { flex: none; }
+/* In the news a sign stands for a word: the piece for its faction, the picture of a card before its name. */
+.news .piece-icon { vertical-align: -0.2em; }
+.news-card { display: inline-block; margin-right: 0.3em; width: 1.5em; height: 1.1em; vertical-align: -0.2em; overflow: hidden; border-radius: var(--corner-pile); }
+.news-card svg { display: block; width: 100%; height: 100%; }
 
 /* The foot: what is asked, and the hand. It is as high with a card taken up as without. */
 .play { position: relative; width: 100%; max-width: var(--play-w); height: var(--play-h); margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap-2); }

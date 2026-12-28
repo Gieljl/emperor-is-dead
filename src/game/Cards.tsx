@@ -113,6 +113,31 @@ function Scene({ theme, card }: { theme: Theme; card: CardId }) {
   }
 }
 
+/** The picture of a card: its ground, and on it what the card does. `bare` leaves the pieces out. */
+export function Picture({ theme, card, bare }: { theme: Theme; card: CardId; bare?: boolean }) {
+  return (
+    <svg viewBox={`${BOX[0]} ${BOX[1]} ${BOX[2] - BOX[0]} ${BOX[3] - BOX[1]}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <Ground card={card} />
+      {!bare && <Scene theme={theme} card={card} />}
+    </svg>
+  );
+}
+
+/**
+ * The cards a player has played, in a pile beside the court. Only the last one lies face up, for everyone to see:
+ * its picture, with the number of cards on a tab that sticks out from behind the pile.
+ */
+export function Pile({ theme, played }: { theme: Theme; played: CardId[] }) {
+  const last = played.at(-1);
+  const said = last ? `${played.length} ${played.length === 1 ? "card" : "cards"} played, the last one ${theme.cards[last].name}` : "No card played yet";
+  return (
+    <span className="pile" role="img" aria-label={said} title={said} data-pile={played.length} data-last={last}>
+      <span className="pile-n">{played.length}</span>
+      <span className={last ? (played.length > 1 ? "pile-card pile-more" : "pile-card") : "pile-card pile-none"}>{last && <Picture theme={theme} card={last} />}</span>
+    </span>
+  );
+}
+
 /**
  * The face of a card. In the hand it is its picture and its name; taken up it is larger and has its text.
  * `tray` takes the place of the drawn pieces: the followers that lie on the card.
@@ -121,10 +146,7 @@ export function CardFace({ theme, card, text, tray }: { theme: Theme; card: Card
   return (
     <>
       <span className="face-picture">
-        <svg viewBox={`${BOX[0]} ${BOX[1]} ${BOX[2] - BOX[0]} ${BOX[3] - BOX[1]}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <Ground card={card} />
-          {!tray && <Scene theme={theme} card={card} />}
-        </svg>
+        <Picture theme={theme} card={card} bare={!!tray} />
         {tray}
       </span>
       <strong className="face-name">{theme.cards[card].name}</strong>
