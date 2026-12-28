@@ -6,7 +6,8 @@
 import { CardId, FACTIONS, Faction, RegionId, SUPPORT_OF } from "../engine/data";
 import { Effect, GameState, Seat, effectsOf } from "../engine/engine";
 
-export type Pick = { k: "region"; region: RegionId } | { k: "piece"; region: RegionId; faction: Faction };
+/** A region, a follower on the map, or a follower from the supply put into a region. */
+export type Pick = { k: "region"; region: RegionId } | { k: "piece"; region: RegionId; faction: Faction } | { k: "put"; region: RegionId; faction: Faction };
 
 export interface Way {
   effect: Effect;
@@ -18,13 +19,17 @@ const piece = (r: RegionId, faction: Faction): Pick => ({ k: "piece", region: r,
 
 export const samePick = (a: Pick, b: Pick) => a.k === b.k && a.region === b.region && (a.k === "region" || a.faction === (b as typeof a).faction);
 
+/** Every order of a few things. */
+const orders = <T>(list: T[]): T[][] => (list.length < 2 ? [list] : list.flatMap((x, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest])));
+
 /** The rows of taps that lead to an effect: more than one where the order of tapping is free. */
 function rows(e: Effect): Pick[][] {
   switch (e.t) {
     case "none":
       return [[]];
     case "place":
-      return [e.put.map((p) => region(p.region))];
+      // The followers lie on the card, and go to the map in the order the player takes them up.
+      return orders(e.put).map((put) => put.map((p): Pick => ({ k: "put", region: p.region, faction: p.faction })));
     case "negotiate":
       return [
         [region(e.swap[0]), region(e.swap[1]), region(e.disc)],
@@ -55,23 +60,28 @@ export function nextPicks(ways: Way[], chosen: Pick[]): { choices: Pick[]; done:
   return { choices, done: done ? done.effect : null };
 }
 
-/** The factions a card places, in the order their regions are asked for. */
+/** The factions a card takes from the supply. */
 export function placedBy(s: GameState, card: CardId): Faction[] {
   const support = SUPPORT_OF[card];
   if (support) return [support];
   return card === "assemble" ? FACTIONS.filter((f) => s.supply[f] > 0) : [];
 }
 
+/** How many followers of a faction the card puts down together. */
+export const putTogether = (s: GameState, card: CardId, f: Faction) => (SUPPORT_OF[card] ? Math.min(2, s.supply[f]) : 1);
+
+/** The followers of the card that have no region yet: they lie on the card. */
+export const onCard = (s: GameState, card: CardId, chosen: Pick[]): Faction[] => placedBy(s, card).filter((f) => !chosen.some((p) => p.k === "put" && p.faction === f));
+
 /** The board while a card is half played: followers already given a region stand there. */
 export function previewOf(s: GameState, card: CardId, chosen: Pick[]): GameState {
-  const factions = placedBy(s, card);
-  if (!factions.length || !chosen.length) return s;
+  const puts = chosen.filter((p) => p.k === "put");
+  if (!puts.length) return s;
   const next: GameState = JSON.parse(JSON.stringify(s));
-  chosen.forEach((p, i) => {
-    const f = factions[i];
-    const n = SUPPORT_OF[card] ? Math.min(2, next.supply[f]) : 1;
-    next.supply[f] -= n;
-    next.regions[p.region].followers[f] += n;
-  });
+  for (const p of puts) {
+    const n = putTogether(next, card, p.faction);
+    next.supply[p.faction] -= n;
+    next.regions[p.region].followers[p.faction] += n;
+  }
   return next;
 }

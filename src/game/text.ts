@@ -1,8 +1,8 @@
 // What the game says in words: what a card did, what is asked, who won.
 
-import { CardId, FACTIONS, Faction, RegionId, SUPPORT_OF } from "./engine/data";
+import { CardId, FACTIONS, Faction, RegionId } from "./engine/data";
 import { Count, Effect, GameEvent, GameState, RegionResult, Result, contested } from "./engine/engine";
-import { Pick, placedBy } from "./play/picks";
+import { Pick, onCard, putTogether } from "./play/picks";
 import { Theme } from "./themes/theme";
 
 const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
@@ -70,12 +70,12 @@ export function resultText(theme: Theme, names: string[], s: GameState, result: 
 }
 
 /** What the player is asked to do next while playing a card. */
-export function promptText(theme: Theme, s: GameState, card: CardId, chosen: Pick[], choices: Pick[]): string {
+export function promptText(theme: Theme, s: GameState, card: CardId, chosen: Pick[], choices: Pick[], held?: Faction): string {
   const n = chosen.length;
-  if (SUPPORT_OF[card] || card === "assemble") {
-    const f = placedBy(s, card)[n];
-    const count = SUPPORT_OF[card] ? Math.min(2, s.supply[f]) : 1;
-    return `Choose a region for ${count} ${theme.factions[f].name}.`;
+  if (held) {
+    // The followers of the card lie on it: one is taken up, and the others can be taken up instead.
+    const others = onCard(s, card, chosen).length > 1;
+    return `Choose a region for ${putTogether(s, card, held)} ${theme.factions[held].name}${others ? ", or take up another follower from the card" : ""}.`;
   }
   if (card === "negotiate") return ["Choose a region to move in the order of the struggles.", "Choose the region it changes places with.", "Choose which of the two is marked."][n];
   if (card === "manoeuvre") return n === 0 ? "Choose a follower to move." : "Choose a follower in another region to swap it with.";
