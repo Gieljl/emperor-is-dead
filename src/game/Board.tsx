@@ -13,8 +13,10 @@ import { Theme } from "./themes/theme";
 const BESIDE = 175;
 /** Above the map lies the supply: this much room for it. */
 const ABOVE = 200;
+/** Under the map the table is bare: a card taken up rises over it, and not over the land. */
+const BELOW = 130;
 /** The width of the whole board, map and cards, to its height. */
-export const BOARD_ASPECT = (ARRAKIS.size[0] + 2 * BESIDE) / (ARRAKIS.size[1] + ABOVE);
+export const BOARD_ASPECT = (ARRAKIS.size[0] + 2 * BESIDE) / (ARRAKIS.size[1] + ABOVE + BELOW);
 /** How long a card is shown on the map before its follower goes to the court. Tests set it to 0. */
 export const tempo = { card: 1200 };
 /** A decided region's disc lies this far under its name. */
@@ -106,7 +108,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back, suppl
   const line = shown.pieces.find((p) => p.slid && p.from);
 
   return (
-    <svg className="board" ref={svg} viewBox={`${-BESIDE} ${-ABOVE} ${w + 2 * BESIDE} ${h + ABOVE}`} role="img" aria-label="The map of Arrakis">
+    <svg className="board" ref={svg} viewBox={`${-BESIDE} ${-ABOVE} ${w + 2 * BESIDE} ${h + ABOVE + BELOW}`} role="img" aria-label="The map of Arrakis">
       <g dangerouslySetInnerHTML={ground} />
       <SupplyTray theme={theme} count={supply} />
       {now && <path d={regionPath(now)} className="edge-now" />}

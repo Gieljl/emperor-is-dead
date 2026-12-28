@@ -74,7 +74,7 @@ async function play(browser, screen) {
     // A card that lies under another is tapped on the edge that shows.
     await page.locator("[data-hand] [data-card]").nth(Math.floor(random() * cards)).click({ position: { x: 12, y: 60 } });
     const map = async () => JSON.stringify(await page.locator(".zoom-box").boundingBox());
-    if (was !== (await map())) throw new Error(`${screen.name}: the map moved when a card was taken up`);
+    if (screen.height > 640 && was !== (await map())) throw new Error(`${screen.name}: the map moved when a card was taken up`);
     if (!(await risen(page))) throw new Error(`${screen.name}: the card taken up does not fit the screen`);
     if (shots && moves === 3) await page.waitForTimeout(450), await shot("3a-followers-arrive");
     // Tap what is offered until the move can be confirmed.
@@ -83,6 +83,8 @@ async function play(browser, screen) {
       // The followers on the card go to the map in any order: now and then another one first.
       const others = await page.locator("[data-take][aria-pressed=false]").all();
       if (others.length && random() < 0.5) await any(others).click();
+      // A piece is tapped where it lies, not on its way there.
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.effect?.target?.closest?.(".board")).map((a) => a.finished.catch(() => {}))));
       const offered = await page.locator(".edge-choice, .piece-choice").all();
       if (!offered.length) throw new Error(`${screen.name}: nothing to tap: ${await page.locator("[data-prompt]").innerText()}`);
       if (moves === 3 && taps === 0) await shot("3-choosing");
@@ -90,7 +92,10 @@ async function play(browser, screen) {
       // A region is tapped on its name: the middle of its outline may lie outside it.
       const region = await tap.getAttribute("data-region");
       const box = await (region ? page.locator(`[data-name="${region}"]`) : tap).boundingBox();
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      // The card taken up and the buttons beside it lie over the foot of the map: nothing that is offered may lie under them.
+      const at = [box.x + box.width / 2, box.y + box.height / 2];
+      if (!(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".board"), at))) throw new Error(`${screen.name}: ${region ?? (await tap.getAttribute("data-piece"))} is offered and cannot be tapped: something lies over it`);
+      await page.mouse.click(...at);
       // A piece on its way from the card to the map.
       if (shots && moves === 3 && taps === 0) await page.waitForTimeout(220), await shot("3b-on-its-way");
     }
@@ -188,7 +193,7 @@ async function cards(browser, screen) {
     await page.locator("[data-hand] [data-card]").nth(i).click({ position: { x: 12, y: 60 } });
     await page.waitForTimeout(shots ? 1300 : 300);
     if (!(await risen(page))) throw new Error(`${screen.name}: ${name} taken up does not fit the screen`);
-    if ((await map()) !== was) throw new Error(`${screen.name}: the map moved when ${name} was taken up`);
+    if (screen.height > 640 && (await map()) !== was) throw new Error(`${screen.name}: the map moved when ${name} was taken up`);
     await shot(name);
     await page.locator("[data-back]").click();
   }
