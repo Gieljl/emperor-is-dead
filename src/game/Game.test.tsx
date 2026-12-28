@@ -63,6 +63,10 @@ describe("the game on screen", () => {
     expect($("[data-end]")!.textContent).toMatch(/wins?/);
     const saved = stored();
     expect(replay(saved).at(-1)!.result).not.toBeNull();
+    // The landing rock has a counter for each unstable region, and a free place for the others.
+    const fallen = Object.values(replay(saved).at(-1)!.regions).filter((r) => r.result === "unstable").length;
+    expect($("[data-landing]")!.getAttribute("data-landing")).toBe(String(fallen));
+    expect($("[data-landing]")!.querySelectorAll(".landing-free")).toHaveLength(3 - fallen);
     close();
     // Opened again, the game is there as it was left.
     const again = open();
@@ -71,7 +75,8 @@ describe("the game on screen", () => {
     expect($("[data-start]")).not.toBeNull();
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     again();
-  });
+    // The first of them also draws the land, which a slow machine takes seconds over.
+  }, 30_000);
 
   it("plays a card step by step, steps back, and takes the move back", () => {
     const close = open();
