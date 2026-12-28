@@ -18,7 +18,11 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
 - **One main button per screen** (`.btn-main`). Red is only for what cannot be undone (`.btn-danger`), and for the faction that has it.
 - **A popup stops the game** (`Modal.tsx`): the title on the left, the cross on the right, no Close button beside it. The end of a game is no popup: it takes the place of the hand, so the map stays in view.
 - **An explanation is one plain sentence** on a line of its own, and none where the name says enough. The rulebook has the rest.
-- **On the map a dashed edge can be chosen, a solid one is chosen.**
+- **On the map a dashed edge can be chosen, a solid one is chosen.** The owner chose on 28 December 2026 how it shows (`Board.tsx`):
+  - What cannot be chosen is dark. What can has come up off the board, with its shadow beside it.
+  - A region that can be chosen has a dashed line in the colour of the spice (`--sand`) on a dark band inside its edge, going slowly round. No black and white line.
+  - A follower that can be chosen has no ring round it: it has come up, and the others are dark.
+  - A tap on a follower chooses it at once. A tap on its region brings the region near, large; a tap beside it puts the whole map back.
 - **A shape as well as a colour** tells the factions apart.
 - Letters have a contrast of at least 4.5 to 1 on what they stand on.
 - A new colour or size gets a name in `src/style/tokens.css` first.

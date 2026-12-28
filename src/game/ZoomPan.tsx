@@ -7,10 +7,9 @@ const FINGER = 44;
 
 /**
  * For what lies in the box: bring a place nearer, and put the view back as it was.
- * `to` takes the place and the size of a thing there, as parts of the content's width and height;
- * `size` tells how large such a thing is on the screen now.
+ * `to` takes the place and the size of a thing there, as parts of the content's width and height.
  */
-export const ZoomTo = React.createContext<{ to: (x: number, y: number, size: number) => void; back: () => void; size: (part: number) => number } | null>(null);
+export const ZoomTo = React.createContext<{ to: (x: number, y: number, size: number) => void; back: () => void } | null>(null);
 
 /**
  * A box whose content can be dragged and zoomed: a finger or the mouse drags,
@@ -111,7 +110,6 @@ export function ZoomPan({ aspect, children }: { aspect: number; children: React.
         glide();
         apply();
       },
-      size: (part: number) => part * size.current.cw * view.current.k,
       back: () => {
         if (!away.current) return;
         view.current = away.current;

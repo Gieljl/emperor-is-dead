@@ -9,6 +9,8 @@
   --sand-ink: #17212b;
   --line: rgba(247, 232, 196, 0.2);
   --danger: #d0604f;
+  /* The shadow of what has come up off the board. */
+  --shade: rgba(8, 12, 16, 0.55);
   --card: #f3e3bd;
   --card-ink: #17212b;
   --card-dim: #5b5648;
@@ -38,9 +40,8 @@
   /* A follower to a court: up, a moment in the air, and away. A swap: its line, the flight, the line gone. */
   --summon: 1100ms;
   --swap: 1150ms;
-  /* What can be chosen: a dash of the band to the next, and a follower up and down. */
-  --march: 1600ms;
-  --lift: 700ms;
+  /* The dashed line round what can be chosen: from one dash to the next. */
+  --march: 2600ms;
   --tap: 44px;
   /* The logo over the name at the start. */
   --logo: 96px;

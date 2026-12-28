@@ -22,7 +22,7 @@ const SCREENS = JSON.parse(readFileSync("trial/screens.json", "utf8"));
 const screens = list("screen", Object.keys(SCREENS).join(","));
 const moments = list("at", "middle");
 const taps = all("tap");
-const more = ["level", "seed", "view", "marks"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
+const more = ["level", "seed", "view"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
 
 const PORT = 4183;
 const server = spawn("node_modules/.bin/vite", ["--config", "trial/vite.config.ts", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
@@ -48,7 +48,7 @@ try {
         // A card further along the hand comes into view first, and what a tap moves comes to rest.
         await page.locator(tap).first().scrollIntoViewIfNeeded();
         await page.waitForTimeout(700);
-        const region = await page.locator(tap).first().getAttribute("data-region");
+        const region = (await page.locator(tap).first().getAttribute("data-region")) ?? (await page.locator(tap).first().getAttribute("data-near"));
         const box = await (region ? page.locator(`[data-name="${region}"]`) : page.locator(tap).first()).boundingBox();
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       }

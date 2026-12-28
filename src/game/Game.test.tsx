@@ -86,6 +86,34 @@ describe("the game on screen", () => {
     // The first of them also draws the land, which a slow machine takes seconds over.
   }, 30_000);
 
+  it("darkens what cannot be chosen, brings a region near at a tap, and puts the map back at a tap beside it", () => {
+    const close = open();
+    people(2);
+    click($("[data-start]"));
+    expect(all(".edge-rest")).toHaveLength(0);
+    click($("[data-card=scottishSupport]"));
+    // One region can be chosen: it has come up, and the other seven are dark.
+    expect(all(".edge-choice")).toHaveLength(1);
+    expect(all(".edge-shade")).toHaveLength(1);
+    expect(all(".edge-rest")).toHaveLength(7);
+    click($("[data-back]"));
+    click($("[data-card=manoeuvre]"));
+    // A follower is tapped itself, or its region first.
+    expect(all(".piece-choice").length).toBeGreaterThan(0);
+    const region = $(".edge-near")!.dataset.near!;
+    click($(".edge-near"));
+    expect($(".board")!.dataset.near).toBe(region);
+    expect(all(".edge-near")).toHaveLength(0);
+    click($("[data-away]"));
+    expect($(".board")!.dataset.near).toBeUndefined();
+    // A follower chosen in a region that is near puts the map back too.
+    click($(".edge-near"));
+    click($(`[data-piece^="${region}:"].piece-choice`));
+    expect($(".board")!.dataset.near).toBeUndefined();
+    expect(all(".ring-chosen")).toHaveLength(1);
+    close();
+  });
+
   it("plays a card step by step, steps back, and takes the move back", () => {
     const close = open();
     people(2);
