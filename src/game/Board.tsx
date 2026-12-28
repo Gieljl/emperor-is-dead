@@ -2,7 +2,7 @@ import * as React from "react";
 import { Faction, REGIONS } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
-import { GROUND, NIGHT, PALE, PIECE, groundMarkup, regionPath } from "./map/draw";
+import { GROUND, LANDING, NIGHT, PALE, PIECE, groundMarkup, regionPath } from "./map/draw";
 import { STEP } from "./map/places";
 import { Block, SLANT } from "./pieces";
 import { Scene, laidOut, moved } from "./play/scene";
@@ -123,7 +123,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
           </g>
         );
       })}
-      <Ship theme={theme} n={unstable(state)} />
+      <Landing theme={theme} n={unstable(state)} />
       {state.order.map((r, i) => {
         // The round cards of the struggles, in their order: four down the left of the map, four down the right.
         const pick: Pick = { k: "region", region: r };
@@ -180,20 +180,26 @@ function Disc({ theme, result }: { theme: Theme; result: Faction | "unstable" })
   );
 }
 
-/** The ship of the invaders, in the dark beside the land, with a place for each unstable region. */
-function Ship({ theme, n }: { theme: Theme; n: number }) {
-  const hull = "M-94 0Q-84 -33 0 -36Q84 -33 94 0Q84 33 0 36Q-84 33 -94 0Z";
+/**
+ * Where the invaders wait: a bare rock in the sand beside the land, with a place for each region
+ * that may fall unstable. Each one lays its dark counter there; at the third they invade.
+ */
+function Landing({ theme, n }: { theme: Theme; n: number }) {
+  const [, [x, y]] = LANDING;
   return (
-    <g transform="translate(884 1176)" aria-label={`${theme.invader}: ${n} of 3 regions unstable`}>
-      <path d={hull} fill={NIGHT} stroke={NIGHT} strokeWidth="14" />
-      <path d={hull} fill="#33424e" stroke={PALE} strokeWidth="2.4" />
-      {[-36, 0, 36].map((x, i) => (
-        <g key={x}>
-          <circle cx={x} r="13" fill={i < n ? PALE : NIGHT} stroke={PALE} strokeWidth="2" />
-          {i < n && <path d={`M${x - 6} -6l12 12m0 -12l-12 12`} stroke={NIGHT} strokeWidth="3.5" />}
+    <g data-landing={n} aria-label={`${theme.invader}: ${n} of ${LANDING.length} regions unstable`}>
+      {LANDING.map(([cx, cy], i) => (
+        <g key={i} transform={`translate(${cx} ${cy})`}>
+          {i < n ? (
+            <g transform="scale(.8)">
+              <Disc theme={theme} result="unstable" />
+            </g>
+          ) : (
+            <ellipse rx="27" ry={27 * SLANT} className="landing-free" />
+          )}
         </g>
       ))}
-      <text y="66" className="ship-name">
+      <text x={x} y={y + 78} className="round-name">
         {theme.invader}
       </text>
     </g>
