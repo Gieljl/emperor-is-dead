@@ -117,10 +117,6 @@ button, input { font: inherit; color: inherit; }
 .menu { display: flex; flex-direction: column; gap: var(--gap-2); }
 .tally { display: flex; gap: var(--gap-5); font: 600 var(--text-xl)/1 var(--font); }
 .tally span { display: inline-flex; align-items: center; gap: var(--gap-1); }
-.log { display: flex; flex-direction: column; counter-reset: move; }
-.log button { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: var(--gap-3) 0; cursor: pointer; font-size: var(--text-s); }
-.log button::before { counter-increment: move; content: counter(move) ". "; color: var(--pale-dim); }
-.log button:hover { color: var(--sand); }
 .rules { display: flex; flex-direction: column; gap: var(--gap-2); font-size: var(--text-s); }
 .rules h3:first-child { margin-top: 0; }
 .rules-pieces { display: flex; flex-direction: column; gap: var(--gap-1); }

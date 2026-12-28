@@ -17,7 +17,7 @@ yarn build          # the site, in dist/
 yarn test:browser   # after a build: whole games played in Chrome, on a phone and a computer
 ```
 
-A card is played one tap at a time (`src/game/play/picks.ts`): the screen only offers what leads to a move the rules have. A game is kept on the device as its start and its moves (`saved.ts`), so History can show every position.
+A card is played one tap at a time (`src/game/play/picks.ts`): the screen only offers what leads to a move the rules have. A game is kept on the device as its start and its moves (`saved.ts`), so History can show every position: a timeline to drag through, and a log of every move under its power struggle (`History.tsx`, `play/story.ts`).
 
 ## The rules engine
 

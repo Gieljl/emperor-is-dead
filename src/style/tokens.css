@@ -38,4 +38,9 @@
   --layer-tools: 5;
   --layer-popup: 20;
   --layer-notice: 30;
+  --layer-over: 1;
+
+  /* The timeline of History: the height of its bar and of a player's row. */
+  --tl-bar: 22px;
+  --tl-row: 16px;
 }
