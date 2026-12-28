@@ -26,6 +26,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
 ## Trying out a change
 
 - `yarn trial` serves the trial version: the real game, opened at any moment of a game (`trial/moments.ts`).
+- On a computer the trial version has a choice of screen above it: this screen, an iPhone 13 mini or the latest ordinary iPhone (`trial/Views.tsx`). The sizes are in `trial/screens.json`, for the screenshots too: a new phone goes there.
 - `yarn shots` takes screenshots of it on phones and a computer. The owner likes to see every change on screen that way, and to try it before it is merged.
 - The skill `trial-version` tells how to give the owner something to try on a phone.
 - Do not write a new test page or screenshot script: extend these.

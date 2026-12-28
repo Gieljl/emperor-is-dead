@@ -13,7 +13,7 @@ this one, so that the next change has it too.
 
 ```sh
 yarn trial                                    # http://localhost:5173/emperor-is-dead/trial/?at=middle
-yarn shots                                    # the middle of a game on two phones, a phone on its side and a computer
+yarn shots                                    # the middle of a game on every screen of trial/screens.json
 yarn shots --at start,late,end --screen phone,computer
 yarn shots --tap '[data-card]' --tap '.edge-choice'    # with a card chosen and a region tapped
 ```
@@ -21,6 +21,9 @@ yarn shots --tap '[data-card]' --tap '.edge-choice'    # with a card chosen and 
 - The moments (`at`) are in `trial/moments.ts`: `start`, `first`, `middle`,
   `late`, `end`, `people` and `teams`. Each is a whole game from its start,
   played on by the computer, so History and taking back work.
+- On a computer a choice above the game shows it on this screen, an iPhone 13
+  mini or the latest ordinary iPhone (`view=mini`, `view=iphone`). The owner
+  tries a trial version that way from a computer.
 - Others in the address: `level` (easy, normal, hard) and `seed` for another
   game.
 - Pictures go to `shots/` (not in git). **Look at every picture before you

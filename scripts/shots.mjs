@@ -5,26 +5,23 @@
 //   yarn shots --screen phone,landscape          only these screens
 //   yarn shots --tap '[data-card]' --tap '.edge-choice'   with something tapped first
 //   yarn shots --level hard --seed 3             another game
+//   yarn shots --screen computer --view mini     the computer, showing the game at the size of a phone
 //
 // The pictures go to shots/ (not in git). CHROME=<path> uses a Chrome that is already there.
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const args = process.argv.slice(2);
 const all = (name) => args.flatMap((a, i) => (a === `--${name}` ? [args[i + 1]] : []));
 const list = (name, otherwise) => (all(name)[0] ?? otherwise).split(",");
 
-const SCREENS = {
-  narrow: { width: 320, height: 568 },
-  phone: { width: 390, height: 844 },
-  landscape: { width: 844, height: 390 },
-  computer: { width: 1280, height: 800 },
-};
+// The screens, with an iPhone 13 mini and the latest ordinary iPhone among them; the trial version shows the same.
+const SCREENS = JSON.parse(readFileSync("trial/screens.json", "utf8"));
 const screens = list("screen", Object.keys(SCREENS).join(","));
 const moments = list("at", "middle");
 const taps = all("tap");
-const more = ["level", "seed"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
+const more = ["level", "seed", "view"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
 
 const PORT = 4183;
 const server = spawn("node_modules/.bin/vite", ["--config", "trial/vite.config.ts", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
@@ -40,10 +37,11 @@ try {
   for (const at of moments) {
     for (const name of screens) {
       if (!SCREENS[name]) throw new Error(`No screen called ${name}: ${Object.keys(SCREENS).join(", ")}`);
-      const page = await browser.newPage({ viewport: SCREENS[name], deviceScaleFactor: 2, hasTouch: name !== "computer" });
+      const page = await browser.newPage({ viewport: { width: SCREENS[name].width, height: SCREENS[name].height }, deviceScaleFactor: 2, hasTouch: name !== "computer" });
       page.on("pageerror", (e) => ((failed = true), console.error(`${at} on ${name}: ${e}`)));
-      await page.goto(`${url}?at=${at}${more}`);
-      await page.locator(".table, .setup").first().waitFor();
+      // With --view the computer shows the game at the size of that phone; without, the game stands alone.
+      await page.goto(`${url}?at=${at}${more}${all("view")[0] ? "" : "&alone=1"}`);
+      await (SCREENS[all("view")[0]] ? page.frameLocator(".views-phone") : page).locator(".table, .setup").first().waitFor();
       for (const tap of taps) {
         // A region is tapped on its name: the middle of its outline may lie outside it.
         const region = await page.locator(tap).first().getAttribute("data-region");
