@@ -1,5 +1,5 @@
 {
-  "name": "king-is-dead",
+  "name": "emperor-is-dead",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,12 +8,17 @@
   },
   "scripts": {
     "test": "vitest",
+    "map": "node scripts/draw-map.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "playwright-core": "^1.66.1",
     "typescript": "^6.0.3",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "@fontsource/josefin-sans": "^6.0.1"
   }
 }
