@@ -86,6 +86,30 @@ async function play(browser, screen) {
       // A piece is tapped where it lies, not on its way there.
       await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.effect?.target?.closest?.(".board")).map((a) => a.finished.catch(() => {}))));
       const offered = await page.locator(".edge-choice, .piece-choice").all();
+      // Where followers are asked, now and then a region is brought near first and put back: the card stays up through both.
+      const nears = await page.locator(".edge-near").all();
+      if (nears.length && random() < 0.5) {
+        const near = await any(nears).getAttribute("data-near");
+        const name = await page.locator(`[data-name="${near}"]`).boundingBox();
+        await page.mouse.click(name.x + name.width / 2, name.y + name.height / 2);
+        await page.waitForTimeout(650);
+        if ((await page.locator(".board").getAttribute("data-near")) !== near) throw new Error(`${screen.name}: a tap on ${near} does not bring it near: ${await page.locator("[data-prompt]").innerText()}`);
+        const piece = await page.locator(`[data-piece^="${near}:"].piece-choice circle`).first().boundingBox();
+        // A finger wide, unless the screen is so small that the region would leave no table to tap beside it.
+        const [land, room] = [await page.locator("[data-held]").boundingBox(), await page.locator(".zoom-box").boundingBox()];
+        const full = land.width > room.width * 0.7 || land.height > room.height * 0.7;
+        if (piece.width < 40 && !full) throw new Error(`${screen.name}: a follower in ${near}, brought near, is ${Math.round(piece.width)} px for a finger`);
+        const beside = await page.evaluate(() => {
+          const b = document.querySelector(".zoom-box").getBoundingClientRect();
+          const spots = [0.5, 0.2, 0.8].flatMap((part) => [[b.x + b.width * part, b.y + 8], [b.x + 8, b.y + b.height * part], [b.right - 8, b.y + b.height * part]]);
+          return spots.find(([x, y]) => document.elementFromPoint(x, y)?.matches("[data-away]")) ?? null;
+        });
+        if (!beside) throw new Error(`${screen.name}: nowhere to tap beside ${near}`);
+        await page.mouse.click(...beside);
+        await page.waitForTimeout(650);
+        if (await page.locator(".board[data-near]").count()) throw new Error(`${screen.name}: a tap beside ${near} does not put the map back`);
+        if (!(await page.locator("[data-back]").count())) throw new Error(`${screen.name}: the card went back when ${near} was brought near`);
+      }
       if (!offered.length) throw new Error(`${screen.name}: nothing to tap: ${await page.locator("[data-prompt]").innerText()}`);
       if (moves === 3 && taps === 0) await shot("3-choosing");
       const tap = any(offered);
