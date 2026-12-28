@@ -7,12 +7,15 @@ import { Pick, nextPicks, onCard, previewOf, waysOf } from "./picks";
 function paths(s: GameState, card: CardId) {
   const ways = waysOf(s, s.turn, card);
   const out: { picks: Pick[]; effect: unknown }[] = [];
-  const walk = (chosen: Pick[]) => {
-    const { choices, done } = nextPicks(ways, chosen);
+  // Only the ways that begin with the taps so far can follow: the walk hands those on, which asks the same of
+  // nextPicks and keeps the test within its time on a slow machine.
+  const same = (x: Pick, y: Pick) => JSON.stringify(x) === JSON.stringify(y);
+  const walk = (open: typeof ways, chosen: Pick[]) => {
+    const { choices, done } = nextPicks(open, chosen);
     if (done) out.push({ picks: chosen, effect: done });
-    else for (const c of choices) walk([...chosen, c]);
+    else for (const c of choices) walk(open.filter((w) => w.picks[chosen.length] && same(w.picks[chosen.length], c)), [...chosen, c]);
   };
-  walk([]);
+  walk(ways, []);
   return out;
 }
 
