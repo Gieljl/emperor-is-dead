@@ -54,7 +54,10 @@ button, input { font: inherit; color: inherit; }
 .zoom-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 /* In a corner the cards beside the map leave free. */
 .zoom-tools { position: absolute; left: var(--gap-2); bottom: var(--gap-2); display: flex; gap: var(--gap-1); z-index: var(--layer-tools); }
-.board { display: block; overflow: visible; width: 100%; height: 100%; font-family: var(--font); font-weight: 600; text-anchor: middle; }
+/* The land lies in a layer of its own, so that pieces that sway over it and lines that go round do not have it drawn again. */
+.board-box { position: relative; width: 100%; height: 100%; }
+.board-ground { position: absolute; inset: 0; display: block; overflow: visible; width: 100%; height: 100%; transform: translateZ(0); }
+.board { position: absolute; inset: 0; display: block; overflow: visible; width: 100%; height: 100%; font-family: var(--font); font-weight: 600; text-anchor: middle; }
 .region-name { font-size: 36px; pointer-events: none; }
 /* A place on the landing rock that is still free: the place of a counter, printed on the stone. */
 .landing-free { fill: rgba(23, 33, 43, 0.35); stroke: var(--pale); stroke-width: 2.5px; }

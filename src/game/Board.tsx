@@ -129,9 +129,18 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
   /** Up off the board: a region that can be chosen, or is. */
   const up = (r: RegionId) => can({ k: "region", region: r }) || is({ k: "region", region: r });
 
+  const box = `${-BESIDE} 0 ${w + 2 * BESIDE} ${h}`;
   return (
-    <svg className="board" data-near={near ?? undefined} ref={svg} viewBox={`${-BESIDE} 0 ${w + 2 * BESIDE} ${h}`} role="img" aria-label="The map of Arrakis">
+    <div className="board-box">
+    {/* The land is a drawing of its own under the pieces: what moves on the map does not have it drawn again. */}
+    <svg className="board-ground" viewBox={box} aria-hidden="true" dangerouslySetInnerHTML={ground} />
+    <svg className="board" data-near={near ?? undefined} ref={svg} viewBox={box} role="img" aria-label="The map of Arrakis">
       <defs>
+        {REGIONS.map((r) => (
+          <clipPath key={r} id={`within-${r}`}>
+            <path d={regionPath(r)} />
+          </clipPath>
+        ))}
         {FACTIONS.map((f) => (
           <linearGradient key={f} id={`wood-${f}`}>
             {wood(f).map((c, i) => (
@@ -151,7 +160,6 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
           <stop offset="1" stopColor="#0d141a" />
         </linearGradient>
       </defs>
-      <g dangerouslySetInnerHTML={ground} />
       {now && <path d={regionPath(now)} className="edge-now" />}
       {/* While a region is near, a tap beside it puts the whole map back. */}
       {near !== null && <rect x={-BESIDE} y="0" width={w + 2 * BESIDE} height={h} className="away" data-away onClick={release} />}
@@ -169,13 +177,13 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
             {asked && !lit && <path d={regionPath(r)} className="edge-rest" />}
             {/* The band lies inside the region's own edge, so two regions side by side each keep theirs. */}
             {is(pick) && (
-              <g clipPath={`url(#in-${r})`}>
+              <g clipPath={`url(#within-${r})`}>
                 <path d={regionPath(r)} className="edge-chosen" />
                 <path d={regionPath(r)} className="edge-chosen-band" />
               </g>
             )}
             {can(pick) && (
-              <g clipPath={`url(#in-${r})`}>
+              <g clipPath={`url(#within-${r})`}>
                 <path d={regionPath(r)} className="edge-choice" data-region={r} aria-label={theme.regions[r]} {...press(pick)} />
                 <path d={regionPath(r)} className="edge-dash" />
               </g>
@@ -279,6 +287,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat }: Props) {
         );
       })}
     </svg>
+    </div>
   );
 }
 
