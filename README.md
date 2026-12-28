@@ -15,6 +15,8 @@ yarn install
 yarn dev            # the game at http://localhost:5173/emperor-is-dead/
 yarn build          # the site, in dist/
 yarn test:browser   # after a build: whole games played in Chrome, on a phone and a computer
+yarn trial          # the trial version: the game opened at a moment, /emperor-is-dead/trial/?at=middle
+yarn shots          # screenshots of the trial version on phones and a computer
 ```
 
 Every follower is a wooden piece with a place of its own in its region (`map/places.ts`, `play/scene.ts`): it stays where it lies, comes from the card that is played and goes to the court of whoever summons it.
