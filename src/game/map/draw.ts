@@ -45,15 +45,28 @@ function land(r: RegionId): string {
   return `<g clip-path="url(#in-${r})"><path d="${regionPath(r)}" fill="url(#ground-${r})"/><path d="${d}" fill="none" stroke="${NIGHT}" stroke-width="1.5" opacity=".3"/></g>`;
 }
 
-/** Waves of open sand that follow the coast and die out in the dark. */
+/** How far the open sand is drawn past the map, for a screen that shows more than the map. */
+const BEYOND = 700;
+
+/** Waves of open sand that follow the coast and fade into the dark, as far as a screen may show. */
 function desert(): string {
   const [w, h] = ARRAKIS.size;
   const rough = hills(230, 7);
-  const away = (x: number, y: number) => (inside([x, y], coast) ? 0 : distance([x, y], coast) / 15 + rough(x, y) * 1.6);
+  // Far from the coast every fourth point of it is near enough, and the sand is wide.
+  const near = (x: number, y: number, each: number) => {
+    let least = Infinity;
+    for (let i = 0; i < coast.length; i += each) least = Math.min(least, (coast[i][0] - x) ** 2 + (coast[i][1] - y) ** 2);
+    return Math.sqrt(least);
+  };
+  const off = (x: number, y: number) => {
+    const about = near(x, y, 4);
+    return about > 200 ? about : near(x, y, 1);
+  };
+  const away = (x: number, y: number) => (x >= 0 && y >= 0 && x <= w && y <= h && inside([x, y], coast) ? 0 : off(x, y) / 15 + rough(x, y) * 1.6);
   const byLevel = new Map<number, string>();
-  for (const { level, points } of contours(away, [-20, -20, w + 20, h + 20], 10)) if (level > 0) byLevel.set(level, (byLevel.get(level) ?? "") + flowing(points));
+  for (const { level, points } of contours(away, [-BEYOND, -BEYOND, w + BEYOND, h + BEYOND], 10)) if (level > 0) byLevel.set(level, (byLevel.get(level) ?? "") + flowing(points));
   const waves = [...byLevel].map(([level, d]) => `<path d="${d}" opacity="${Math.max(0.14, 0.8 - level * 0.035).toFixed(2)}"/>`).join("");
-  return `<rect width="${w}" height="${h}" fill="${NIGHT}"/><g fill="none" stroke="${SAND}" stroke-width="1.8">${waves}</g>`;
+  return `<rect x="${-BEYOND}" y="${-BEYOND}" width="${w + 2 * BEYOND}" height="${h + 2 * BEYOND}" fill="${NIGHT}"/><g fill="none" stroke="${SAND}" stroke-width="1.8">${waves}</g>`;
 }
 
 /** Each faction has a shape as well as a colour: a drop of water, a square of iron, a shield. */
