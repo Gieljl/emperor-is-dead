@@ -9,6 +9,10 @@ preview_urls = false
 [vars]
 # Origins allowed to call the API: the site (its own domain, and GitHub Pages) and local development.
 ALLOWED_ORIGINS = "https://emperorisdead.yasat.nl,https://gieljl.github.io,http://localhost:5173,http://localhost:4173,http://localhost:4179"
+# Opened when a notification is tapped.
+PLAY_URL = "https://emperorisdead.yasat.nl/"
+VAPID_SUBJECT = "https://emperorisdead.yasat.nl/"
+# VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are secrets, for notifications: `yarn vapid-keys`, then `wrangler secret put …`.
 
 # Keeps what the server itself logs (errors) for some days. Not a line for
 # each request: those hold addresses, and links with an invite or a key.
@@ -23,6 +27,11 @@ invocation_logs = false
 name = "GAMES"
 class_name = "GameRoom"
 
+# The board of the waiting room (one object).
+[[durable_objects.bindings]]
+name = "WAITING"
+class_name = "WaitingRoom"
+
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["GameRoom"]
+new_sqlite_classes = ["GameRoom", "WaitingRoom"]

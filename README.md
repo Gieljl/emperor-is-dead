@@ -6,7 +6,7 @@ This is a fan's project. It is not an official edition, and it is not affiliated
 
 ## Playing
 
-The game is played by 2 to 4 players on one device: people passing it round, the computer, or both. Two can also play online, each on their own device (see Online).
+The game is played by 2 to 4 players on one device: people passing it round, the computer, or both. Two to four can also play online, each on their own device (see Online).
 
 The computer (`src/game/ai/ai.ts`) has three levels. It takes every move the rules allow and plays the one that leaves the board it likes best; the hard level goes by how the game would end if nobody played another card, and also looks at the next player's answer. A card in hand counts as the follower it will summon and a little more, for one card per struggle still to come, so the computer keeps cards for later struggles. In 30 games for two, hard beat normal 26 times and normal beat easy 27 times. After the first struggle hard still held about 7 of its 8 cards, normal 4 and easy 2.
 
@@ -15,7 +15,7 @@ yarn install
 yarn dev            # the game at http://localhost:5173/emperor-is-dead/
 yarn build          # the site, in dist/
 yarn test:browser   # after a build: whole games played in Chrome, on a phone and a computer
-yarn test:online    # two browsers play a whole online game against the server on this machine
+yarn test:online    # browsers play whole online games against the server on this machine
 yarn trial          # the trial version: the game opened at a moment, /emperor-is-dead/trial/?at=middle
 yarn shots          # screenshots of the trial version on phones and a computer
 ```
@@ -26,14 +26,18 @@ A card is played one tap at a time (`src/game/play/picks.ts`): the screen only o
 
 ## Online
 
-Two players, each on their own device. Whoever starts a game gets a link to send; the friend opens it, gives a name and joins. Nobody has an account: each seat has a secret key that stays in the player's browser (`src/game/online.ts`, `Online.tsx`).
+Two to four players, each on their own device. Whoever starts a game gets a link to send; a friend opens it, gives a name and joins, and the game starts when it is full. Nobody has an account: each seat has a secret key that stays in the player's browser (`src/game/online.ts`, `Online.tsx`).
 
+- **The waiting room.** A game can also be opened to anyone: it stands in the waiting room until it is full, where players without a link find it (`server/src/waitingRoom.ts`).
 - **Two paces.** In one sitting: 10 minutes for each turn. Over days: 24 hours. Whoever runs out of time loses.
 - **Passing on.** A player can pass until someone plays a card or the region is decided; the server then passes for them. It also passes for a player without cards.
-- **The end.** By the rules, by resigning, or on time.
-- Not there yet: more than two players, a chat, notifications, a rematch, and moving a seat to another device.
+- **The end.** By the rules, by resigning, or on time. With three or four, a player who resigns or runs out of time passes from then on and cannot win, and the others play on; the game ends when one is left. The computer does not take the seat over: its move takes more time than a Worker gets on Cloudflare's free plan.
+- **Chat.** For the whole table, in the menu; a mark on the menu button says there is something new.
+- **A rematch.** After the game one player asks, and the others join from the end of the old game or from their list.
+- **Another device.** The menu gives a link that moves the seat: it works once, and the old device is out of the game.
+- **Notifications.** A device that has them turned on is told when it is the player's turn, when an hour is left, and of a chat line or a rematch (`public/sw.js`, `server/src/webpush.ts`). Not while the game is on screen.
 
-The server (`server/`) is a Cloudflare Worker with one Durable Object per game. It keeps a game as its start and its moves, as a device does, and checks every move with the same rules engine. The rules of online play are plain functions in `server/src/match.ts`, tested without a network; `yarn test:online` then plays through the real worker.
+The server (`server/`) is a Cloudflare Worker with one Durable Object per game. It keeps a game as its start and its moves, as a device does, and checks every move with the same rules engine. The rules of online play are plain functions in `server/src/match.ts`, tested without a network; `yarn test:online` then plays through the real worker: two with a link, and three who meet in the waiting room, chat, move a seat and play a rematch.
 
 ```sh
 cd server && yarn install
@@ -45,7 +49,8 @@ Then start the app against it: `VITE_ONLINE_SERVER=http://localhost:8787 yarn de
 To put the server online (once):
 
 1. Add the repository secrets `CLOUDFLARE_API_TOKEN` (a token that may edit Workers) and `CLOUDFLARE_ACCOUNT_ID`. The workflow `server.yml` then deploys the worker on every change to `server/` or the rules on main; without them it does nothing.
-2. Add the repository variable `ONLINE_SERVER_URL` with the worker's address (`https://emperor-is-dead.<account>.workers.dev`) and deploy the site again: the address is read when the site is built. Without it the game does not offer online play.
+2. For notifications: run `yarn vapid-keys` in `server/` and add the two keys as the repository secrets `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. The workflow stores them on the worker; without them the game plays, and tells nobody.
+3. Add the repository variable `ONLINE_SERVER_URL` with the worker's address (`https://emperor-is-dead.<account>.workers.dev`) and deploy the site again: the address is read when the site is built. Without it the game does not offer online play.
 
 ## The rules engine
 

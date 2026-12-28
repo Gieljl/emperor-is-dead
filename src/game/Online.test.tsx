@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { Match, MatchError, createMatch, invitePreview, joinMatch, play, resign, seatOf, setStanding, stateOf, statusOf, summaryOf, timeouts, viewOf } from "../../server/src/match";
+import { Match, MatchError, createMatch, invitePreview, joinMatch, openSeat, play, rematchOptions, resign, say, seatOf, setStanding, stateOf, summaryOf, takeSeat, timeouts, viewOf } from "../../server/src/match";
+import { board, postingOf } from "../../server/src/waitingRoom";
 import { Game, pace } from "./Game";
-import { LIST_KEY, OnlineEntry, inviteInAddress, retryAfter, timeLeft } from "./online";
+import { LIST_KEY, OnlineEntry, gameInAddress, inviteInAddress, retryAfter, seatInAddress, timeLeft } from "./online";
 import { DUNE } from "./themes/dune";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,6 +55,13 @@ class FakeSocket {
 const broadcast = (id: string) => sockets.filter((s) => s.id === id).forEach((s) => s.tell());
 
 const answer = (data: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(data), { status });
+let made = 0;
+function make(o: { clock: Match["clock"]; players?: number; name: string | null; open?: boolean }, now: number) {
+  const id = `game${++made}xx`;
+  const m = createMatch({ id, clock: o.clock, players: o.players, hostSeat, hostToken: `host-${id}`, hostName: o.name, invite: `key-${id}`, open: o.open, seed: 11, now });
+  matches.set(id, m);
+  return { id, token: `host-${id}`, seat: hostSeat, view: viewOf(m, hostSeat) };
+}
 async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   if (down) throw new TypeError("Failed to fetch");
   const url = new URL(String(input));
@@ -62,12 +70,8 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
   const token = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "") ?? null;
   const now = Date.now();
   try {
-    if (parts.length === 1) {
-      const id = `game${matches.size + 1}xx`;
-      const m = createMatch({ id, clock: body.clock, hostSeat, hostToken: `host-${id}`, hostName: body.name, invites: ["key0", "key1"], seed: 11, now });
-      matches.set(id, m);
-      return answer({ id, token: `host-${id}`, seat: hostSeat, invite: m.seats.find((s) => s.invite)!.invite, view: viewOf(m, hostSeat) });
-    }
+    if (parts[0] === "waiting") return answer({ games: board([...matches.values()].filter((m) => m.open && !m.startedAt).map((m) => postingOf(m, m.id, now)!), now) });
+    if (parts.length === 1) return answer(make(body, now));
     if (parts[1] === "status")
       return answer({
         games: (body.games as { id: string; token: string }[]).map(({ id, token }) => {
@@ -79,16 +83,33 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
     if (!m) throw new MatchError("This game does not exist (any more).", 404);
     if (parts[2] === "invite") return answer(invitePreview(m, parts[3]));
     if (parts[2] === "join") {
-      const seat = joinMatch(m, body.invite, `guest-${m.id}`, body.name, now);
+      const token = `guest${m.seats.filter((x) => x.token).length}-${m.id}`;
+      const seat = joinMatch(m, body.invite, token, body.name, now);
       broadcast(m.id);
-      return answer({ token: `guest-${m.id}`, seat, view: viewOf(m, seat) });
+      return answer({ token, seat, view: viewOf(m, seat) });
+    }
+    if (parts[2] === "take") {
+      const seat = takeSeat(m, body.key, `moved-${m.id}`, now);
+      broadcast(m.id);
+      return answer({ token: `moved-${m.id}`, seat, view: viewOf(m, seat) });
     }
     const seat = seatOf(m, token);
     if (parts[2] === "move") play(m, seat, body.move, now);
     else if (parts[2] === "standing") setStanding(m, seat, body.on === true, now);
     else if (parts[2] === "resign") resign(m, seat, now);
-    else if (parts[2] === "withdraw") {
-      if (statusOf(m) !== "waiting") throw new MatchError("Your friend has just joined: the game is on.", 409);
+    else if (parts[2] === "chat") say(m, seat, body.text, now);
+    else if (parts[2] === "handover") {
+      openSeat(m, seat, `move-${m.id}`, now);
+      return answer({ key: `move-${m.id}` });
+    } else if (parts[2] === "rematch") {
+      if (m.rematch && m.rematch.by !== seat) return answer({ join: { id: m.rematch.id, invite: m.rematch.invite } });
+      const next = make(rematchOptions(m, seat), now);
+      m.rematch = { id: next.id, invite: next.view.invite!, by: seat };
+      m.version++;
+      broadcast(m.id);
+      return answer(next);
+    } else if (parts[2] === "withdraw") {
+      if (m.seats.filter((x) => x.token).length > 1) throw new MatchError("Someone has just joined.", 409);
       matches.delete(m.id);
       return answer(null, 204);
     }
@@ -104,7 +125,15 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
 const friend = (id: string, what: (m: Match, seat: number) => void) =>
   act(async () => {
     const m = matches.get(id)!;
-    what(m, m.seats.findIndex((s) => s.token?.startsWith("guest") || s.invite));
+    const guest = m.seats.findIndex((s) => s.token?.startsWith("guest"));
+    what(m, guest < 0 ? m.seats.findIndex((s) => !s.token) : guest);
+    broadcast(id);
+  });
+/** Friends take the free seats of a game, by its invite. */
+const joins = (id: string, ...names: string[]) =>
+  act(async () => {
+    const m = matches.get(id)!;
+    names.forEach((name, i) => joinMatch(m, m.invite!, `guest${i + 1}-${id}`, name, Date.now()));
     broadcast(id);
   });
 
@@ -142,7 +171,7 @@ async function hostAndJoin(seat = 0) {
   await click($("[data-clock=realtime]"));
   await click($("[data-invite]"));
   const id = games()[0].id;
-  await friend(id, (m, s) => joinMatch(m, m.seats[s].invite!, `guest-${id}`, "Sanne", Date.now()));
+  await joins(id, "Sanne");
   return { close, id };
 }
 
@@ -150,6 +179,7 @@ describe("online on screen", () => {
   beforeEach(() => {
     localStorage.clear();
     matches.clear();
+    made = 0;
     sockets = [];
     hostSeat = 0;
     down = false;
@@ -185,7 +215,7 @@ describe("online on screen", () => {
     expect(link).not.toContain(entry.token);
     expect(matches.get(entry.id)!.clock).toBe("async");
 
-    await friend(entry.id, (m, s) => joinMatch(m, m.seats[s].invite!, `guest-${entry.id}`, "Sanne", Date.now()));
+    await joins(entry.id, "Sanne");
     expect($("[data-waiting]")).toBeNull();
     expect(all("[data-court]").map((c) => c.querySelector(".court-name")!.textContent)).toEqual(["Sanne", "Giel you"]);
     expect(prompt()).toBe("Your turn: play a card or pass.");
@@ -272,7 +302,7 @@ describe("online on screen", () => {
     expect(matches.get(id)!.result).toMatchObject({ by: "resign", winners: [1] });
     expect($("[data-end] h2")!.textContent).toBe("Sanne wins");
     expect($("[data-end] p")!.textContent).toBe("Giel resigned.");
-    await click($("[data-new]"));
+    await click($("[data-end] [data-leave]"));
     expect($("[data-lobby]")).not.toBeNull();
     expect($("[data-game]")!.textContent).toContain("You lost");
     close();
@@ -331,7 +361,7 @@ describe("online on screen", () => {
   });
 
   it("lets a friend join from the link, under a name", async () => {
-    const m = createMatch({ id: "theirs01", clock: "async", hostSeat: 0, hostToken: "host-theirs01", hostName: "Giel", invites: ["key0", "key1"], seed: 5, now: Date.now() });
+    const m = createMatch({ id: "theirs01", clock: "async", hostSeat: 0, hostToken: "host-theirs01", hostName: "Giel", invite: "key1", seed: 5, now: Date.now() });
     matches.set(m.id, m);
     history.replaceState(null, "", "/?join=theirs01.key1");
     const close = await open();
@@ -358,7 +388,7 @@ describe("online on screen", () => {
   it("opens the game itself when the host taps their own link", async () => {
     const { close, id } = await hostAndJoin();
     close();
-    history.replaceState(null, "", `/?join=${id}.key1`);
+    history.replaceState(null, "", `/?join=${id}.key-${id}`);
     const again = await open();
     expect($("[data-join]")).toBeNull();
     expect(prompt()).toBe("Your turn: play a card or pass.");
@@ -366,7 +396,197 @@ describe("online on screen", () => {
   });
 });
 
+describe("online for more than a link and two", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    matches.clear();
+    made = 0;
+    sockets = [];
+    hostSeat = 0;
+    down = false;
+    pace.settle = 0;
+    history.replaceState(null, "", "/");
+    vi.stubEnv("VITE_ONLINE_SERVER", SERVER);
+    vi.stubGlobal("fetch", fakeFetch);
+    vi.stubGlobal("WebSocket", FakeSocket);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    document.body.innerHTML = "";
+  });
+  const lobby = async () => {
+    const close = await open();
+    await click($("[data-online]"));
+    type($("[data-name]"), "Giel");
+    return close;
+  };
+
+  it("starts a game for three once two friends joined with the same link", async () => {
+    const close = await lobby();
+    await click($("[data-players='3']"));
+    await click($("[data-invite]"));
+    const id = games()[0].id;
+    expect(matches.get(id)!.seats).toHaveLength(3);
+    expect($("[data-there]")!.textContent).toContain("two more players");
+    await joins(id, "Sanne");
+    expect($("[data-there]")!.textContent).toContain("Sanne is here.");
+    expect($("[data-there]")!.textContent).toContain("one more player");
+    // Once someone has joined, the host no longer throws the game away.
+    expect($("[data-withdraw]")).toBeNull();
+    await act(async () => {
+      joinMatch(matches.get(id)!, matches.get(id)!.invite!, `guest2-${id}`, "Ben", Date.now());
+      broadcast(id);
+    });
+    expect(all("[data-court]").map((c) => c.querySelector(".court-name")!.textContent)).toEqual(["Sanne", "Ben", "Giel you"]);
+    expect(prompt()).toBe("Your turn: play a card or pass.");
+    close();
+  });
+
+  it("plays on with the others when one of three resigns", async () => {
+    const close = await lobby();
+    await click($("[data-players='3']"));
+    await click($("[data-clock=realtime]"));
+    await click($("[data-invite]"));
+    const id = games()[0].id;
+    await joins(id, "Sanne", "Ben");
+    const m = matches.get(id)!;
+    await act(async () => {
+      resign(m, 1, Date.now());
+      broadcast(id);
+    });
+    expect(m.result).toBeNull();
+    expect($("[data-left='1']")!.textContent).toContain("resigned");
+    await click($("[data-menu]"));
+    await click($("[data-resign]"));
+    expect($(".popup")!.textContent).toContain("the others play on without you");
+    await click($("[data-resign-yes]"));
+    // Two gave up: the one who stays wins.
+    expect(m.result).toMatchObject({ winners: [2] });
+    expect($("[data-end] h2")!.textContent).toBe("Ben wins");
+    close();
+  });
+
+  it("puts a game for anyone in the waiting room, where a stranger finds and joins it", async () => {
+    const theirs = make({ clock: "async", players: 2, name: "Sanne", open: true }, Date.now());
+    const close = await lobby();
+    expect($("[data-open-game]")!.textContent).toContain("Sanne");
+    expect($("[data-open-game]")!.textContent).toContain("1 of 2 players");
+    await click($("[data-open-game]"));
+    expect($("[data-join]")!.textContent).toContain("Sanne invites you to a game for two.");
+    await click($("[data-join-yes]"));
+    expect(matches.get(theirs.id)!.startedAt).not.toBeNull();
+    expect($("[data-prompt]")).not.toBeNull();
+    close();
+  });
+
+  it("opens a game for anyone, and says where it stands", async () => {
+    const close = await lobby();
+    expect($("[data-open-games]")!.textContent).toContain("Nobody waits for players now.");
+    await click($("[data-who=anyone]"));
+    expect($("[data-invite]")!.textContent).toBe("Open the game");
+    await click($("[data-invite]"));
+    expect(matches.get(games()[0].id)!.open).toBe(true);
+    expect($("[data-waiting] h1")!.textContent).toBe("Waiting for players");
+    expect($("[data-withdraw]")!.textContent).toBe("Withdraw the game");
+    // Back in the lobby it is among your games, not in the waiting room as a game to join.
+    await click(all("[data-waiting] .btn").find((b) => b.textContent === "Back"));
+    expect($("[data-open-game]")).toBeNull();
+    expect($("[data-game]")!.textContent).toContain("Waiting for players");
+    close();
+  });
+
+  it("has a chat for the table, and marks what was not read", async () => {
+    const { close, id } = await hostAndJoin();
+    expect($("[data-menu]")!.hasAttribute("data-unread")).toBe(false);
+    await friend(id, (m, s) => say(m, s, "Good luck", Date.now()));
+    expect($("[data-menu]")!.hasAttribute("data-unread")).toBe(true);
+    await click($("[data-menu]"));
+    await click($("[data-chat]"));
+    expect($("[data-chat-lines]")!.textContent).toContain("Sanne Good luck");
+    type($("[data-chat-text]"), "You too");
+    await click($("[data-chat-send]"));
+    expect(matches.get(id)!.chat!.map((c) => c.text)).toEqual(["Good luck", "You too"]);
+    expect($("[data-chat-lines]")!.textContent).toContain("You You too");
+    await click($("[aria-label=Close]"));
+    expect($("[data-menu]")!.hasAttribute("data-unread")).toBe(false);
+    expect(games()[0].chatSeen).toBe(games()[0].chat);
+    close();
+  });
+
+  it("offers a rematch after the game, which the friend joins", async () => {
+    const { close, id } = await hostAndJoin();
+    await friend(id, (m, s) => resign(m, s, Date.now()));
+    expect($("[data-new]")!.textContent).toBe("Rematch");
+    await click($("[data-new]"));
+    expect(matches.size).toBe(2);
+    const next = matches.get(matches.get(id)!.rematch!.id)!;
+    expect(next.seats.map((x) => x.name)).toContain("Giel");
+    expect($("[data-waiting]")).not.toBeNull();
+    close();
+  });
+
+  it("joins the rematch a friend asked for", async () => {
+    const { close, id } = await hostAndJoin();
+    await friend(id, (m, s) => {
+      resign(m, s, Date.now());
+      const next = make(rematchOptions(m, s), Date.now());
+      m.rematch = { id: next.id, invite: next.view.invite!, by: s };
+      m.version++;
+    });
+    expect($("[data-new]")!.textContent).toBe("Join the rematch");
+    await click($("[data-new]"));
+    const next = matches.get(matches.get(id)!.rematch!.id)!;
+    expect(next.startedAt).not.toBeNull();
+    expect(next.seats.map((x) => x.name).sort()).toEqual(["Giel", "Sanne"]);
+    expect($("[data-prompt]")).not.toBeNull();
+    expect(games()).toHaveLength(2);
+    close();
+  });
+
+  it("moves a seat to another device with a link that works once", async () => {
+    const { close, id } = await hostAndJoin();
+    await click($("[data-menu]"));
+    await click($("[data-handover]"));
+    await click($("[data-handover-make]"));
+    const link = new URL(($("[data-link]") as HTMLInputElement).value);
+    expect(seatInAddress(link.search)).toEqual({ id, key: `move-${id}` });
+    close();
+    // The other device: nothing of the game on it yet.
+    localStorage.clear();
+    history.replaceState(null, "", `/${link.search}`);
+    const other = await open();
+    expect(location.search).toBe("");
+    expect(prompt()).toBe("Your turn: play a card or pass.");
+    expect(games()[0]).toMatchObject({ id, seat: 0, token: `moved-${id}` });
+    expect(() => seatOf(matches.get(id)!, `host-${id}`)).toThrow();
+    other();
+    // The link does not work again.
+    localStorage.clear();
+    history.replaceState(null, "", `/${link.search}`);
+    const third = await open();
+    expect($("[data-take] [role=alert]")!.textContent).toContain("has been used");
+    third();
+  });
+
+  it("opens the game a notification was about", async () => {
+    const { close, id } = await hostAndJoin();
+    close();
+    history.replaceState(null, "", `/?game=${id}`);
+    const again = await open();
+    expect(prompt()).toBe("Your turn: play a card or pass.");
+    expect(location.search).toBe("");
+    again();
+  });
+});
+
 describe("the words and numbers of online", () => {
+  it("reads the game of a notification from an address", () => {
+    expect(gameInAddress("?game=abcdef12")).toBe("abcdef12");
+    expect(gameInAddress("?game=a.b")).toBeNull();
+    expect(gameInAddress("")).toBeNull();
+  });
+
   it("reads an invite from an address, and nothing else", () => {
     expect(inviteInAddress("?join=abcdef123.KEY_key-1")).toEqual({ id: "abcdef123", invite: "KEY_key-1" });
     expect(inviteInAddress("?join=abc.key")).toBeNull();

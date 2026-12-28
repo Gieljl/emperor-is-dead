@@ -1,4 +1,5 @@
-// Two browsers play a whole online game against the server on this machine:
+// Browsers play whole online games against the server on this machine, two
+// with an invite link and three who meet in the waiting room:
 // `yarn test:online`. It builds the site for that server into dist-online/,
 // starts the worker (server/, needs `yarn install` there) and plays by
 // tapping what the screens offer. CHROME=<path> uses a Chrome that is
@@ -11,11 +12,21 @@ const shots = process.argv.includes("--shots");
 const PORT = 4179;
 const API = "http://localhost:8787";
 const url = `http://localhost:${PORT}/emperor-is-dead/`;
-// Each table: who invites, and who joins from the link.
+// Each table: who starts the game, and who joins: from the link, or (open) from the waiting room.
 const TABLES = [
-  { host: { name: "phone", width: 360, height: 740 }, guest: { name: "computer", width: 1280, height: 800 }, clock: "realtime" },
-  { host: { name: "landscape", width: 740, height: 360 }, guest: { name: "narrow", width: 320, height: 568 }, clock: "async" },
+  { host: { name: "phone", width: 360, height: 740 }, guests: [{ name: "computer", width: 1280, height: 800 }], clock: "realtime" },
+  { host: { name: "landscape", width: 740, height: 360 }, guests: [{ name: "narrow", width: 320, height: 568 }], clock: "async" },
+  {
+    host: { name: "three-phone", width: 375, height: 812 },
+    guests: [
+      { name: "three-narrow", width: 320, height: 568 },
+      { name: "three-computer", width: 1280, height: 800 },
+    ],
+    clock: "async",
+    open: true,
+  },
 ];
+const NAMES = ["Sanne", "Ben"];
 
 const built = spawnSync("node_modules/.bin/vite", ["build", "--outDir", "dist-online"], { env: { ...process.env, VITE_ONLINE_SERVER: API }, stdio: ["ignore", "ignore", "inherit"] });
 if (built.status) process.exit(1);
@@ -31,7 +42,8 @@ async function device(browser, screen, errors) {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   page.on("pageerror", (e) => errors.push(`${screen.name}: ${e}`));
-  page.on("console", (m) => m.type() === "error" && errors.push(`${screen.name}: ${m.text()}`));
+  // A device whose seat moved to another is refused by the server from then on, as it should be.
+  page.on("console", (m) => m.type() === "error" && !page.left && errors.push(`${screen.name}: ${m.text()}`));
   page.shot = async (name) => shots && (await page.screenshot({ path: `shots/online-${screen.name}-${name}.png` }));
   page.fits = async (what) => {
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error(`${screen.name}: ${what} is wider than the screen`);
@@ -92,14 +104,62 @@ async function act(page, n) {
   return true;
 }
 
+/** The chat: one says something, another sees the mark, reads it and answers. */
+async function chat(one, other) {
+  await one.locator("[data-menu]").click();
+  await one.locator("[data-chat]").click();
+  await one.locator("[data-chat-text]").fill("Good luck, and may the spice flow your way");
+  await one.locator("[data-chat-send]").click();
+  await one.locator("[data-chat-lines] li").first().waitFor();
+  await one.shot("6-chat");
+  await one.fits("the chat");
+  await one.locator(".popup [aria-label=Close]").click();
+  await other.locator("[data-menu][data-unread]").waitFor();
+  await other.shot("6-chat-new");
+  // A region decided meanwhile is answered first: its popup lies over the menu.
+  if (await other.locator("[data-struggle-ok]").count()) await other.locator("[data-struggle-ok]").click();
+  await other.locator("[data-menu]").click();
+  await other.locator("[data-chat]").click();
+  await other.locator("[data-chat-lines] li").first().waitFor();
+  await other.locator("[data-chat-text]").fill("You too");
+  await other.locator("[data-chat-send]").click();
+  await other.locator("[data-chat-lines] li").nth(1).waitFor();
+  await other.fits("the chat");
+  await other.locator(".popup [aria-label=Close]").click();
+  if (await other.locator("[data-menu][data-unread]").count()) throw new Error("the chat was read, and is still marked as new");
+}
+
+/** A player goes on on another device: the link from the menu, opened there. The old device is out of the game. */
+async function move(browser, page, screen, errors) {
+  if (await page.locator("[data-struggle-ok]").count()) await page.locator("[data-struggle-ok]").click();
+  await page.locator("[data-menu]").click();
+  await page.locator("[data-handover]").click();
+  await page.locator("[data-handover-make]").click();
+  const link = await page.locator("[data-link]").inputValue();
+  await page.shot("7-other-device");
+  await page.fits("the link for another device");
+  const next = await device(browser, { ...screen, name: `${screen.name}-moved` }, errors);
+  page.left = true;
+  await next.goto(link);
+  await next.locator("[data-prompt]").waitFor();
+  if (new URL(next.url()).search) throw new Error("the link of the seat stayed in the address");
+  await page.locator("[data-gone]").waitFor();
+  await page.context().close();
+  return next;
+}
+
 async function play(browser, table) {
   const errors = [];
   const host = await device(browser, table.host, errors);
-  const guest = await device(browser, table.guest, errors);
+  const guests = [];
+  for (const screen of table.guests) guests.push(await device(browser, screen, errors));
+  const players = guests.length + 1;
   await host.goto(url);
   await host.locator("[data-online]").click();
   await host.locator("[data-name]").fill("Giel");
+  await host.locator(`[data-players="${players}"]`).click();
   await host.locator(`[data-clock=${table.clock}]`).click();
+  if (table.open) await host.locator("[data-who=anyone]").click();
   await host.fits("the start of online");
   await host.shot("1-new");
   await host.locator("[data-invite]").click();
@@ -107,48 +167,79 @@ async function play(browser, table) {
   await host.fits("the invite");
   await host.shot("2-invite");
   const link = await host.locator("[data-link]").inputValue();
+  const id = new URL(link).searchParams.get("join").split(".")[0];
 
-  await guest.goto(link);
-  await guest.locator("[data-join-yes]").waitFor();
-  if (new URL(guest.url()).search) throw new Error("the invite stayed in the address");
-  await guest.locator("[data-name]").fill("Sanne");
-  await guest.fits("the invite as the friend sees it");
-  await guest.shot("3-join");
-  await guest.locator("[data-join-yes]").click();
-  // Both are at the table, and one of them is asked to play.
-  await Promise.all([host, guest].map((p) => p.locator("[data-prompt]").waitFor()));
-  await Promise.all([host, guest].map((p) => p.locator("[data-pass], [data-standing]").first().waitFor()));
-  await host.shot("4-table");
-  await guest.shot("4-table");
+  for (const [i, guest] of guests.entries()) {
+    if (table.open) {
+      // No link: the game is found in the waiting room.
+      await guest.goto(url);
+      await guest.locator("[data-online]").click();
+      await guest.locator(`[data-open-game="${id}"]`).waitFor();
+      await guest.fits("the waiting room");
+      await guest.shot("3-waiting-room");
+      await guest.locator(`[data-open-game="${id}"]`).click();
+    } else await guest.goto(link);
+    await guest.locator("[data-join-yes]").waitFor();
+    if (new URL(guest.url()).search) throw new Error("the invite stayed in the address");
+    await guest.locator("[data-name]").fill(NAMES[i]);
+    await guest.fits("the invite as the friend sees it");
+    await guest.shot("3-join");
+    await guest.locator("[data-join-yes]").click();
+    if (i < guests.length - 1) {
+      await guest.locator("[data-waiting]").waitFor();
+      await host.locator("[data-there]", { hasText: NAMES[i] }).waitFor();
+      await host.shot("2-invite-joined");
+    }
+  }
+  // All are at the table, and one of them is asked to play.
+  const pages = [host, ...guests];
+  await Promise.all(pages.map((p) => p.locator("[data-prompt]").waitFor()));
+  await Promise.all(pages.map((p) => p.locator("[data-pass], [data-standing]").first().waitFor()));
+  await Promise.all(pages.map((p) => p.shot("4-table")));
+  await chat(pages[1], host);
 
   let turns = 0;
-  for (let idle = 0; turns < 200 && idle < 100; ) {
-    if ((await host.locator("[data-end]").count()) && (await guest.locator("[data-end]").count())) break;
-    let moved = false;
-    for (const page of [host, guest]) moved = (await turn(page, turns)) || moved;
-    if (moved) (turns++, (idle = 0));
+  let moved = false;
+  for (let idle = 0; turns < 300 && idle < 100; ) {
+    if ((await Promise.all(pages.map((p) => p.locator("[data-end]").count()))).every(Boolean)) break;
+    let acted = false;
+    for (const page of pages) acted = (await turn(page, turns)) || acted;
+    if (acted) (turns++, (idle = 0));
     else (idle++, await host.waitForTimeout(50));
-    if (turns === 6) await Promise.all([host.shot("6-playing"), guest.shot("6-playing")]);
-    // Half way, the friend closes the app and opens it again: the game is on top of the start.
-    if (turns === 10) {
+    if (turns === 6) await Promise.all(pages.map((p) => p.shot("6-playing")));
+    // Half way, a friend closes the app and opens it again: the game is on top of the start.
+    if (turns >= 10 && !moved) {
+      moved = true;
+      const guest = pages[1];
       await guest.goto(url);
       await guest.locator("[data-game]").waitFor();
       await guest.shot("7-your-games");
       await guest.locator("[data-game]").click();
       await guest.locator("[data-prompt], [data-end]").first().waitFor();
-      turns++;
+      // And the last one goes on on another device.
+      if (table.open && !(await guest.locator("[data-end]").count())) pages[pages.length - 1] = await move(browser, pages[pages.length - 1], table.guests[table.guests.length - 1], errors);
     }
   }
-  const [a, b] = await Promise.all([host, guest].map((p) => p.locator("[data-end]").innerText()));
-  if (a.split("\n").slice(0, 2).join() !== b.split("\n").slice(0, 2).join()) throw new Error(`the two screens tell another end: ${a} / ${b}`);
-  for (const page of [host, guest]) await page.fits("the table");
-  await host.shot("8-end");
-  await guest.shot("8-end");
-  await host.locator("[data-new]").click();
-  await host.locator("[data-lobby] [data-game]").waitFor();
+  const ends = await Promise.all(pages.map((p) => p.locator("[data-end]").innerText()));
+  const told = ends.map((e) => e.split("\n").slice(0, 2).join());
+  if (new Set(told).size > 1) throw new Error(`the screens tell another end: ${told.join(" / ")}`);
+  for (const page of pages) await page.fits("the table");
+  await Promise.all(pages.map((p) => p.shot("8-end")));
+  if (table.open) {
+    // A rematch: the host asks, a friend sees it on the end and joins.
+    await host.locator("[data-new]").click();
+    await host.locator("[data-waiting]").waitFor();
+    await pages[1].locator("[data-new]", { hasText: "Join the rematch" }).click();
+    await pages[1].locator("[data-waiting]").waitFor();
+    await host.locator("[data-there]", { hasText: NAMES[0] }).waitFor();
+    await host.shot("9-rematch");
+    await host.locator("[data-waiting] .btn", { hasText: "Back" }).click();
+  } else await host.locator("[data-end] [data-leave]").click();
+  await host.locator("[data-lobby] [data-game]").first().waitFor();
+  await host.fits("your games");
   await host.shot("9-your-games");
   if (errors.length) throw new Error(errors.join("; "));
-  console.log(`${table.host.name} and ${table.guest.name}: ${turns} turns. ${a.split("\n")[0]}`);
+  console.log(`${[table.host, ...table.guests].map((x) => x.name).join(", ")}: ${turns} turns. ${ends[0].split("\n")[0]}`);
 }
 
 let failed = false;
@@ -161,7 +252,7 @@ try {
     if (i === 239) throw new Error("the site or the server did not start");
     await new Promise((r) => setTimeout(r, 250));
   }
-  await Promise.all(TABLES.map((t) => play(browser, t).catch((e) => { throw new Error(`${t.host.name} and ${t.guest.name}: ${e.message}`); })));
+  await Promise.all(TABLES.map((t) => play(browser, t).catch((e) => { throw new Error(`${t.host.name}: ${e.message}`); })));
 } catch (e) {
   failed = true;
   console.error(e);

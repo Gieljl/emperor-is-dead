@@ -13,3 +13,14 @@
 label.field { cursor: text; }
 .court-turn .court-cards { color: var(--pale); }
 label.field span { width: auto; white-space: nowrap; }
+/* The chat of the table, in its popup. */
+.chat { list-style: none; display: flex; flex-direction: column; gap: var(--gap-2); max-height: 40vh; overflow-y: auto; }
+.chat li { font-size: var(--text-s); overflow-wrap: anywhere; }
+.chat strong { color: var(--pale-dim); font-weight: 600; margin-right: var(--gap-1); }
+.chat-mine strong { color: var(--sand); }
+.chat-say { display: flex; gap: var(--gap-2); margin-top: var(--gap-3); }
+.chat-say input { flex: 1; min-width: 0; min-height: var(--tap); padding: 0 var(--gap-3); background: var(--night-raised); border: 1px solid var(--line); border-radius: var(--corner); }
+/* Something new in the chat: a mark on the menu button, in the colour of the spice. */
+[data-menu][data-unread] { position: relative; }
+[data-menu][data-unread]::after { content: ""; position: absolute; top: var(--gap-1); right: var(--gap-1); width: var(--gap-2); height: var(--gap-2); border-radius: 50%; background: var(--sand); }
+[data-chat] small { color: var(--sand); }
