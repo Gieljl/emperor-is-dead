@@ -1,0 +1,68 @@
+// Screenshots of the trial version, on phones and a computer:
+//
+//   yarn shots                                   the middle of a game on every screen
+//   yarn shots --at start,middle,end             other moments (trial/main.tsx lists them)
+//   yarn shots --screen phone,landscape          only these screens
+//   yarn shots --tap '[data-card]' --tap '.edge-choice'   with something tapped first
+//   yarn shots --level hard --seed 3             another game
+//
+// The pictures go to shots/ (not in git). CHROME=<path> uses a Chrome that is already there.
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright-core";
+
+const args = process.argv.slice(2);
+const all = (name) => args.flatMap((a, i) => (a === `--${name}` ? [args[i + 1]] : []));
+const list = (name, otherwise) => (all(name)[0] ?? otherwise).split(",");
+
+const SCREENS = {
+  narrow: { width: 320, height: 568 },
+  phone: { width: 390, height: 844 },
+  landscape: { width: 844, height: 390 },
+  computer: { width: 1280, height: 800 },
+};
+const screens = list("screen", Object.keys(SCREENS).join(","));
+const moments = list("at", "middle");
+const taps = all("tap");
+const more = ["level", "seed"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
+
+const PORT = 4183;
+const server = spawn("node_modules/.bin/vite", ["--config", "trial/vite.config.ts", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
+const url = `http://localhost:${PORT}/emperor-is-dead/trial/`;
+let failed = false;
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {});
+try {
+  mkdirSync("shots", { recursive: true });
+  for (let i = 0; i < 60; i++) {
+    if (await fetch(url).then((r) => r.ok, () => false)) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  for (const at of moments) {
+    for (const name of screens) {
+      if (!SCREENS[name]) throw new Error(`No screen called ${name}: ${Object.keys(SCREENS).join(", ")}`);
+      const page = await browser.newPage({ viewport: SCREENS[name], deviceScaleFactor: 2, hasTouch: name !== "computer" });
+      page.on("pageerror", (e) => ((failed = true), console.error(`${at} on ${name}: ${e}`)));
+      await page.goto(`${url}?at=${at}${more}`);
+      await page.locator(".table, .setup").first().waitFor();
+      for (const tap of taps) {
+        // A region is tapped on its name: the middle of its outline may lie outside it.
+        const region = await page.locator(tap).first().getAttribute("data-region");
+        const box = await (region ? page.locator(`[data-name="${region}"]`) : page.locator(tap).first()).boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      }
+      // Until what moves has come to rest.
+      await page.waitForTimeout(900);
+      const file = `shots/${at}-${name}.png`;
+      await page.screenshot({ path: file });
+      console.log(file);
+      await page.close();
+    }
+  }
+} catch (e) {
+  failed = true;
+  console.error(e);
+} finally {
+  await browser.close();
+  server.kill();
+}
+process.exit(failed ? 1 : 0);

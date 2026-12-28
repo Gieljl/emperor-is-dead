@@ -15,6 +15,8 @@ yarn install
 yarn dev            # the game at http://localhost:5173/emperor-is-dead/
 yarn build          # the site, in dist/
 yarn test:browser   # after a build: whole games played in Chrome, on a phone and a computer
+yarn trial          # the trial version: the game opened at a moment, /emperor-is-dead/trial/?at=middle
+yarn shots          # screenshots of the trial version on phones and a computer
 ```
 
 A card is played one tap at a time (`src/game/play/picks.ts`): the screen only offers what leads to a move the rules have. A game is kept on the device as its start and its moves (`saved.ts`), so History can show every position.
