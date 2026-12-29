@@ -65,16 +65,11 @@
   --card-rim: 4px;
   --lay-open: rgba(247, 232, 196, 0.16);
   --lay-chosen: rgba(247, 232, 196, 0.45);
-  /* The cards beside a court: a card, the rim of paper round its back, a card in a fan, and the step from one card to the next in a fan and in a pile. */
+  /* The cards beside a court: a card, and the rim of paper round its back. */
   --pile-w: 34px;
   --pile-h: 48px;
   --pile-rim: 3px;
   --corner-pile: 4px;
-  --fan-w: 20px;
-  --fan-h: 30px;
-  --fan-step: 8px;
-  --pile-step: 1px;
-  --fan-edge: 0 0 0 1px var(--card-dim);
   /* A page of the start, the homepage on a wide screen, and a tab with its sign over its name. */
   --page-w: 30rem;
   --home-w: 64rem;

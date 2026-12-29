@@ -135,16 +135,6 @@ export function Picture({ theme, card, bare }: { theme?: Theme; card: CardId; ba
 const WAY = 250;
 const EASE = "cubic-bezier(0.3, 0, 0.2, 1)";
 
-/**
- * How a court shows its cards. Three proposals stand beside each other until the owner has chosen
- * (the trial version sets `data-piles`): the number on each card, a fan beside a pile, or words.
- */
-export type Piles = "numbers" | "fan" | "words";
-const PILES: Piles[] = ["numbers", "fan", "words"];
-/** The trial version says so when another proposal is chosen. */
-const onProposal = (heard: () => void) => (addEventListener("proposal", heard), () => removeEventListener("proposal", heard));
-export const pilesNow = (): Piles => PILES.find((p) => typeof document !== "undefined" && p === document.documentElement.dataset.piles) ?? "numbers";
-
 /** Where the card taken up stood when it was played: its way to the pile starts there. */
 let risenAt: { card: CardId; box: DOMRect } | null = null;
 
@@ -164,11 +154,11 @@ function Back() {
 }
 
 /**
- * The cards of a player beside the court: those still in the hand, face down, and those played, in a pile.
- * Only the last one played lies face up, for everyone to see. A card that is played goes there in sight.
+ * The cards of a player beside the court: those still in the hand, face down with their number on the back, and
+ * those played, in a pile. Only the last one played lies face up, for everyone to see, with the number of the pile on
+ * its paper (the owner chose this on 29 December 2026). A card that is played goes there in sight.
  */
 export function Pile({ theme, played, hand }: { theme: Theme; played: CardId[]; hand: number }) {
-  const how = React.useSyncExternalStore(onProposal, pilesNow, pilesNow);
   const root = React.useRef<HTMLSpanElement>(null);
   /** The card on its way to the pile: until it lies there, the pile is as it was. */
   const [flight, setFlight] = React.useState<{ card: CardId; from: DOMRect | null; own: boolean } | null>(null);
@@ -186,49 +176,16 @@ export function Pile({ theme, played, hand }: { theme: Theme; played: CardId[]; 
   const inHand = flight ? hand + 1 : hand;
   const last = lying.at(-1);
   const said = `${hand} ${hand === 1 ? "card" : "cards"} in the hand. ${played.length ? `${played.length} played, the last one ${theme.cards[played.at(-1)!].name}` : "No card played yet"}.`;
-  const top = (n?: boolean) => (
-    <span className={last ? "pile-card" : "pile-card pile-none"} data-pile-top>
-      {last && <Picture theme={theme} card={last} />}
-      {n && last && <b className="pile-count">{lying.length}</b>}
-    </span>
-  );
   return (
-    <span ref={root} className={`pile pile-${how}`} role="img" aria-label={said} title={said} data-pile={played.length} data-last={played.at(-1)}>
-      {how === "numbers" && (
-        <>
-          <span className={inHand ? "pile-card pile-back" : "pile-card pile-none"} data-in-hand>
-            {inHand > 0 && <Back />}
-            {inHand > 0 && <b className="pile-count">{inHand}</b>}
-          </span>
-          {top(true)}
-        </>
-      )}
-      {how === "fan" && (
-        <>
-          <span className="fan" style={{ "--n": inHand } as React.CSSProperties} data-in-hand>
-            {Array.from({ length: inHand }, (_, i) => (
-              <span key={i} className="fan-card" style={{ "--i": i } as React.CSSProperties}>
-                <Back />
-              </span>
-            ))}
-          </span>
-          <span className="stack" style={{ "--n": Math.max(0, lying.length - 1) } as React.CSSProperties}>
-            {lying.slice(1).map((_, i) => (
-              <span key={i} className="stack-under" style={{ "--i": lying.length - 1 - i } as React.CSSProperties} />
-            ))}
-            {top()}
-          </span>
-        </>
-      )}
-      {how === "words" && (
-        <>
-          <span className="pile-said">
-            <span data-in-hand>{inHand} in hand</span>
-            <span>{lying.length} played</span>
-          </span>
-          {top()}
-        </>
-      )}
+    <span ref={root} className="pile" role="img" aria-label={said} title={said} data-pile={played.length} data-last={played.at(-1)}>
+      <span className={inHand ? "pile-card pile-back" : "pile-card pile-none"} data-in-hand>
+        {inHand > 0 && <Back />}
+        {inHand > 0 && <b className="pile-count">{inHand}</b>}
+      </span>
+      <span className={last ? "pile-card" : "pile-card pile-none"} data-pile-top>
+        {last && <Picture theme={theme} card={last} />}
+        {last && <b className="pile-count">{lying.length}</b>}
+      </span>
       {flight && <Flight theme={theme} {...flight} to={() => root.current?.querySelector("[data-pile-top]")?.getBoundingClientRect()} onLanded={() => setFlight(null)} />}
     </span>
   );

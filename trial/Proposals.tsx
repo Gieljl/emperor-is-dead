@@ -1,8 +1,8 @@
 // Several proposals for one thing in one trial version: a choice above the game
 // switches between them while the game goes on.
 //
-//   ?proposals=piles:numbers,fan,words     sets data-piles on the page to the chosen one
-//   &names=Number on the card,Fan and pile,In words
+//   ?proposals=look:plain,bold     sets data-look on the page to the chosen one, the first at the start
+//   &names=Plain,Bold
 //
 // The game reads the attribute where the proposals differ, and hears "proposal"
 // on the window when another is chosen.
