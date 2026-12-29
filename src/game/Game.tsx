@@ -404,7 +404,10 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   const pass = () => (live.passes === names.length - 1 ? setPopup("pass") : commit({ t: "pass", seat }));
   /** The card on its way back into the hand: it is seen going, and its place in the hand waits for it. */
   const [leaving, setLeaving] = React.useState<{ index: number; card: CardId } | null>(null);
-  const putBack = () => sel && (setLeaving({ index: sel.index, card: sel.card }), setSel(null));
+  // A card that came back is drawn anew: an iPhone otherwise keeps part of the empty place it left over it.
+  const [back1, setBack1] = React.useState(0);
+  const lastBack = React.useRef(-1);
+  const putBack = () => sel && ((lastBack.current = sel.index), setLeaving({ index: sel.index, card: sel.card }), setSel(null));
   const stepBack = () => sel && (sel.summon ? setSel({ ...sel, summon: null, undone: true }) : sel.picks.length ? setSel({ ...sel, picks: sel.picks.slice(0, -1), held: undefined, undone: true }) : putBack());
   // A card that was only taken up goes back with a tap beside it too. A tap that brings a region near to
   // choose a follower in, one in that region (data-held) or one that puts it back (data-away) is not one. Once something is chosen on it, a tap
@@ -595,7 +598,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
             {/* While the computer thinks or a friend online plays, the hand of the person at this side of the table stays in view. */}
             <div className="hand" data-hand={sel ? undefined : ""} data-away={handAway ? "" : undefined} data-n={live.players[computer || !mine ? me : seat].hand.length} aria-busy={online?.busy || undefined} {...(handAway ? { inert: "" } : {})}>
               {live.players[computer || !mine ? me : seat].hand.map((card, i) => (
-                <span key={i} className="hand-place" data-out={up?.index === i ? "" : undefined}>
+                <span key={i === lastBack.current ? `${i}-${back1}` : i} className="hand-place" data-out={up?.index === i ? "" : undefined}>
                   <button
                     className="card"
                     disabled={!!computer || settling || !mine || online?.busy || !mayPlay(card)}
@@ -614,7 +617,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
               ))}
             </div>
             {up && (
-              <RisenCard key={up.index} theme={theme} card={up.card} from={from.current} leaving={!sel} onGone={() => setLeaving(null)}>
+              <RisenCard key={up.index} theme={theme} card={up.card} from={from.current} leaving={!sel} onGone={() => (setLeaving(null), setBack1((n) => n + 1))}>
                 {sel && places && (
                   <Tray
                     theme={theme}

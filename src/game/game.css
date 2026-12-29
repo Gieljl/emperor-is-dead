@@ -264,7 +264,7 @@ button, input { font: inherit; color: inherit; }
 /* While a card is up the rest of the hand makes way, and it comes back as the card does. The place of the card stays empty for it. */
 .hand[data-away] { opacity: 0; transform: translateY(var(--gap-2)); pointer-events: none; }
 .turn[data-away] { visibility: hidden; }
-.hand-place[data-out] .card { visibility: hidden; }
+.hand-place[data-out] .card { opacity: 0; pointer-events: none; }
 .hand-place { flex: none; width: var(--hand-w); scroll-snap-align: start; }
 
 /* A playing card: the picture of what it does, its name, and its text once it is taken up. */
