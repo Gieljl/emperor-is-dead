@@ -188,8 +188,21 @@ describe("the game on screen", () => {
     expect(all("[data-tray]")).toHaveLength(0);
     expect($("[data-prompt]")!.textContent).toBe("Choose a follower to summon to your court.");
     expect($("[data-confirm]")!.hasAttribute("disabled")).toBe(true);
+    // The follower chosen for the court stays in its region, held up, until the move is confirmed.
+    const pieces = all("[data-piece]").length;
+    const court = () => all('[data-court="0"] .court-n').map((n) => n.getAttribute("aria-label")).join();
+    const before = court();
+    const id = $(".piece-choice")!.dataset.id;
     click($(".piece-choice"));
+    expect($(`[data-id="${id}"] .piece-taken`)).not.toBeNull();
+    expect(all("[data-piece]")).toHaveLength(pieces);
+    expect(all(".piece-summon, .piece-summon-held")).toHaveLength(0);
+    expect(court()).toBe(before);
     click($("[data-confirm]"));
+    // Then it goes to the court, from where it hung.
+    expect(all("[data-piece]")).toHaveLength(pieces - 1);
+    expect(all(".piece-summon-held")).toHaveLength(1);
+    expect(court()).not.toBe(before);
     expect(stored().moves).toHaveLength(1);
     // The card lies on the player's pile, face up for everyone, with the number of cards played.
     expect(all("[data-pile]").map((p) => [p.dataset.pile, p.dataset.last])).toEqual(expect.arrayContaining([["1", "assemble"], ["0", undefined]]));

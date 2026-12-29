@@ -156,6 +156,10 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
     const mine = tapped.current.map((id) => alike.find((q) => q.id === id)).find((q) => q) ?? alike[0];
     if (mine) takenIds.add(mine.id);
   }
+  // A follower that was held up when it left goes to the court from where it hung.
+  const held = React.useRef(takenIds);
+  const wasHeld = held.current;
+  React.useEffect(() => void (held.current = takenIds));
   /** Up off the board: a region that can be chosen, or is. */
   const up = (r: RegionId) => can({ k: "region", region: r }) || is({ k: "region", region: r });
 
@@ -241,8 +245,10 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
       {line && <line key={line.id} className="swap-line" x1={line.from![0]} y1={line.from![1]} x2={line.x} y2={line.y} />}
       {shown.gone.map((g) => (
         <g key={`gone-${g.id}`} className="piece" style={{ transform: `translate(${g.x}px, ${g.y}px)` }}>
-          <g className={!g.to ? "piece-fade" : g.kind === "supply" ? "piece-store" : "piece-summon"} style={g.to ? ({ "--dx": g.to[0] - g.x, "--dy": g.to[1] - g.y } as React.CSSProperties) : undefined}>
-            <Block theme={theme} faction={g.faction} />
+          <g style={g.to ? ({ "--dx": g.to[0] - g.x, "--dy": g.to[1] - g.y } as React.CSSProperties) : undefined}>
+            <Fresh name={!g.to ? "piece-fade" : g.kind === "supply" ? "piece-store" : wasHeld.has(g.id) ? "piece-summon-held" : "piece-summon"}>
+              <Block theme={theme} faction={g.faction} />
+            </Fresh>
           </g>
         </g>
       ))}
@@ -252,7 +258,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
         const open = can(pick);
         const name = `${theme.factions[p.faction].name} in ${theme.regions[p.region]}`;
         return (
-          <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={open ? "piece piece-choice" : pieceAsked && !taken ? "piece piece-rest" : "piece"} data-piece={`${p.region}:${p.faction}`} data-id={p.id} aria-label={open ? name : undefined} {...(open ? press(pick, () => tapped.current.unshift(p.id)) : {})}>
+          <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={open ? "piece piece-choice" : (pieceAsked || takenIds.size > 0) && !taken ? "piece piece-rest" : "piece"} data-piece={`${p.region}:${p.faction}`} data-id={p.id} aria-label={open ? name : undefined} {...(open ? press(pick, () => tapped.current.unshift(p.id)) : {})}>
             <g className={!p.from ? undefined : p.slid ? "piece-slide" : "piece-arrive"} style={p.from ? ({ "--dx": p.from[0] - p.x, "--dy": p.from[1] - p.y } as React.CSSProperties) : undefined}>
               {/* Room for a finger round the piece. */}
               <circle r={STEP / 2} fill="transparent" />

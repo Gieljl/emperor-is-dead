@@ -326,7 +326,9 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   const after = effect ? afterEffect(live, effect) : null;
   const summons = after ? summonsOf(after) : [];
   const move: Move | null = sel && effect && (sel.summon || !summons.length) ? { t: "play", seat, card: sel.card, effect, summon: sel.summon } : null;
-    const shown: GameState = looking ? states[back] : move ? applyMove(live, move) : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
+  // The card in hand shows on the map what it does. The follower chosen for the court stays in its region,
+  // held up, until the move is confirmed: only then is it seen going to the court.
+  const shown: GameState = looking ? states[back] : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
 
   /** A region was decided: the map shows it first, unless the player wants no movement. */
   const showStruggle = () => {
@@ -462,7 +464,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   );
   /** The hand makes way for the guide's card, unless the step is about the hand. */
   const handAway = !!sel || (!!words && words.at === "card");
-  const chosen: Pick[] = sel && !effect ? sel.picks.map(onMap) : [];
+  const chosen: Pick[] = !sel || looking ? [] : !effect ? sel.picks.map(onMap) : sel.summon ? [{ k: "piece", ...sel.summon }] : [];
   const struggle = live.events.find((e) => e.t === "struggle");
   /** The map is showing a power struggle: nothing is asked until it has. */
   const settling = popup === "settle";
