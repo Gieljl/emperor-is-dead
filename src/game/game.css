@@ -242,15 +242,22 @@ button, input { font: inherit; color: inherit; }
 
 /* The courts. */
 .courts { display: flex; gap: var(--gap-2); overflow-x: auto; flex: 1; min-width: 0; }
-.court { flex: 1; min-width: 11rem; padding: var(--gap-1) var(--gap-3); border: 1px solid var(--line); border-radius: var(--corner); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 2px var(--gap-2); }
+/* A court is as wide as what stands in it: beside others it is never narrower, and the row of them is swiped. What is in it only for a screen reader stays in it: outside the row it would make the page wider than the screen. */
+.court { position: relative; flex: 1 0 auto; min-width: 11rem; padding: var(--gap-1) var(--gap-3); border: 1px solid var(--line); border-radius: var(--corner); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 2px var(--gap-2); }
 .court-row { grid-column: 1 / 3; grid-row: 2; }
-/* The cards a player played: the last one face up, and how many on a tab that sticks out from behind the pile. */
-.pile { grid-column: 3; grid-row: 1 / span 2; align-self: center; position: relative; display: block; padding-right: var(--pile-tab); margin-left: var(--gap-1); }
-.pile-card { position: relative; display: block; width: var(--pile-w); height: var(--pile-h); overflow: hidden; background: var(--card); border-radius: var(--corner-pile); }
-.pile-card svg { display: block; width: 100%; height: 62%; border-bottom: 1px solid var(--card-ink); }
-.pile-more { box-shadow: var(--pile-under); }
+/* The cards of a player: those in the hand face down, those played in a pile with the last one face up. */
+.pile { grid-column: 3; grid-row: 1 / span 2; align-self: center; position: relative; display: flex; align-items: center; gap: var(--gap-2); margin-left: var(--gap-1); }
+.pile-card { position: relative; flex: none; display: block; width: var(--pile-w); height: var(--pile-h); overflow: hidden; background: var(--card); border-radius: var(--corner-pile); }
+.pile-card > svg { display: block; width: 100%; height: 62%; border-bottom: 1px solid var(--card-ink); }
 .pile-none { background: none; border: 1px solid var(--line); }
-.pile-n { position: absolute; right: 0; top: var(--gap-1); width: calc(var(--pile-tab) + var(--gap-1)); height: 1.25rem; padding-right: var(--gap-1); display: grid; place-items: center end; background: var(--card); color: var(--card-ink); border-radius: 0 var(--corner-pile) var(--corner-pile) 0; font: 600 var(--text-xs)/1 var(--font); font-variant-numeric: tabular-nums; }
+/* The back of a card: the sand at night in a rim of paper. */
+.back { position: absolute; inset: 0; display: block; padding: var(--pile-rim); background: var(--card); border-radius: inherit; }
+.back svg { display: block; width: 100%; height: 100%; border-radius: var(--pile-rim); }
+/* The number on each card: how many are in the hand on their back, how many were played on the paper of the last one. */
+.pile-count { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; display: grid; place-items: center; color: var(--card-ink); font: 600 var(--text-xs)/1 var(--font); font-variant-numeric: tabular-nums; }
+.pile-back .pile-count { height: 100%; color: var(--pale); font-size: var(--text-m); }
+/* A played card on its way to the pile, over everything. */
+.to-pile { position: fixed; z-index: var(--layer-flight); display: flex; flex-direction: column; overflow: hidden; background: var(--card); color: var(--card-ink); border-radius: var(--corner-card); transform-origin: 0 0; box-shadow: var(--lifted); pointer-events: none; }
 .court-turn { border-color: var(--sand); background: var(--night-raised); }
 /* Words for a screen reader only. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -264,7 +271,7 @@ button, input { font: inherit; color: inherit; }
 .court-rolling::before { content: attr(data-was); position: absolute; left: 0; bottom: 100%; }
 @keyframes court-roll { from { transform: translateY(100%); } }
 @keyframes court-new { 50% { transform: scale(1.6); color: var(--sand); } }
-.court-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.court-name { max-width: 10rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .court small { color: var(--pale-dim); font-size: var(--text-xs); }
 .court-row { display: flex; gap: var(--gap-3); align-items: center; white-space: nowrap; }
 .court-n { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; font-variant-numeric: tabular-nums; }

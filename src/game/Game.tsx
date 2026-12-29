@@ -523,7 +523,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
           <Sign name="menu" />
         </button>
         {/* The others sit across the table: their courts are above the map, and their pieces come from there. */}
-        <Courts after={onWay} theme={theme} state={shown} names={names} seats={names.map((_, i) => i).filter((i) => i !== me)} turn={over ? -1 : seat} deadline={online?.deadline} left={online?.left} />
+        <Courts after={onWay} theme={theme} state={shown} cards={looking ? shown : live} names={names} seats={names.map((_, i) => i).filter((i) => i !== me)} turn={over ? -1 : seat} deadline={online?.deadline} left={online?.left} />
       </header>
 
       {looking && (
@@ -694,7 +694,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
 
       <section className="side">
         <div className="mine">
-          <Courts after={onWay} theme={theme} state={shown} names={names} seats={[me]} turn={over ? -1 : seat} you={online?.seat} deadline={online?.deadline} left={online?.left} />
+          <Courts after={onWay} theme={theme} state={shown} cards={looking ? shown : live} names={names} seats={[me]} turn={over ? -1 : seat} you={online?.seat} deadline={online?.deadline} left={online?.left} />
         </div>
       </section>
       {looking && view.log && <Log theme={theme} names={names} story={story} at={back} onGo={setBack} last={live} />}
@@ -813,8 +813,8 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   );
 }
 
-/** Each player's court: followers per faction, complete sets, and cards left. */
-function Courts({ theme, state, names, seats, turn, you, deadline, left, after }: { theme: Theme; state: GameState; names: string[]; seats: number[]; turn: number; you?: Seat; deadline?: number | null; left?: MatchView["left"]; /** How long a follower is on its way to a court, in ms: its number changes when it is there. */ after?: number }) {
+/** Each player's court: followers per faction, complete sets, and cards left. A card is played once it is confirmed: `cards` is the game without the move that is still being chosen. */
+function Courts({ theme, state, cards, names, seats, turn, you, deadline, left, after }: { theme: Theme; state: GameState; cards: GameState; names: string[]; seats: number[]; turn: number; you?: Seat; deadline?: number | null; left?: MatchView["left"]; /** How long a follower is on its way to a court, in ms: its number changes when it is there. */ after?: number }) {
   const teams = teamsOf(state);
   // Who passed since the last card: the seats before the one to move.
   const n = state.players.length;
@@ -836,10 +836,8 @@ function Courts({ theme, state, names, seats, turn, you, deadline, left, after }
             {passed(i) && <span className="sr"> passed</span>}
             {teams.length < names.length && <small> team {teams.findIndex((t) => t.includes(i)) + 1}</small>}
           </span>
-          <small className="court-cards">
-            {i === turn && deadline ? <TimeLeft until={deadline} /> : `${p.hand.length} ${p.hand.length === 1 ? "card" : "cards"}`}
-          </small>
-          <Pile theme={theme} played={p.played} />
+          <small className="court-cards">{i === turn && deadline ? <TimeLeft until={deadline} /> : null}</small>
+          <Pile theme={theme} played={cards.players[i].played} hand={cards.players[i].hand.length} />
           <span className="court-row">
             {FACTIONS.map((f) => (
               <span key={f} className="court-n" aria-label={`${p.court[f]} ${theme.factions[f].name}`} data-court-n={f}>
