@@ -2,6 +2,8 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--night); color: var(--pale); font: 400 var(--text-m)/1.4 var(--font); -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+/* On every page something dark sticks to the top, also where there is no bar: see index.html. */
+.top-edge { position: fixed; top: 0; left: 0; right: 0; z-index: -1; height: var(--gap-3); background-color: var(--night); pointer-events: none; }
 h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 h1 { font: 600 var(--text-title)/1.05 var(--font); letter-spacing: 0.02em; }
@@ -110,12 +112,15 @@ button, input { font: inherit; color: inherit; }
 .setting .note { grid-column: 2 / -1; }
 .setting input { width: 9rem; }
 
-/* The table: bar, map, hand, and under it the court and the supply. The map keeps its size whatever the hand does. */
-.table { height: 100%; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); grid-template-areas: "bar" "map" "foot" "side"; }
-.bar { grid-area: bar; display: flex; gap: var(--gap-2); align-items: stretch; padding: var(--gap-2); padding-top: max(var(--gap-2), env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
+/* The table: bar, map, the court of the one who plays here, and the hand at the bottom edge. The map keeps its size whatever the hand does. */
+.table { height: 100%; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); grid-template-areas: "bar" "map" "side" "foot"; }
+/* It sticks to the top and is not seen through: an iPhone then gives the clock above it this colour, and lays no blur over it. */
+.bar { grid-area: bar; position: sticky; top: 0; z-index: var(--layer-over); background-color: var(--night); display: flex; gap: var(--gap-2); align-items: stretch; padding: var(--gap-2); padding-top: max(var(--gap-2), env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
 .map { grid-area: map; position: relative; min-height: 0; container-type: size; }
-.foot { grid-area: foot; position: relative; z-index: var(--layer-over); padding: var(--gap-2) var(--gap-2) 0; display: flex; flex-direction: column; gap: var(--gap-2); min-width: 0; border-top: 1px solid var(--line); }
-.side { grid-area: side; padding: var(--gap-2) var(--gap-2) max(var(--gap-2), env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--gap-2); min-width: 0; }
+/* The cards of the hand run to the bottom edge of the screen, as in Mordaunted: their paper goes on under the line an iPhone draws there. What is tapped stays above that line. */
+.foot { --foot-clear: max(var(--gap-2), env(safe-area-inset-bottom)); grid-area: foot; position: relative; z-index: var(--layer-over); padding: 0 var(--gap-2); display: flex; flex-direction: column; gap: var(--gap-2); min-width: 0; }
+.foot:not(:has(.play)) { padding-bottom: var(--foot-clear); }
+.side { grid-area: side; border-top: 1px solid var(--line); padding: var(--gap-2); display: flex; flex-direction: column; gap: var(--gap-2); min-width: 0; }
 .mine { display: flex; gap: var(--gap-2); width: 100%; max-width: var(--play-w); margin: 0 auto; }
 /* The supply: a piece and a number for each faction, as in a court. It is no button, and a tap goes through it to the map. */
 .supply { margin: 0; position: absolute; top: var(--gap-2); right: var(--gap-2); z-index: var(--layer-tools); height: var(--supply-h); display: flex; align-items: center; gap: var(--gap-3); padding: 0 var(--gap-3); background: var(--night-raised); border: 1px solid var(--line); border-radius: var(--corner); font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -247,14 +252,14 @@ button, input { font: inherit; color: inherit; }
 .news .piece-icon { vertical-align: -0.2em; }
 
 /* The foot: what is asked, and the hand. It is as high with a card taken up as without. */
-.play { position: relative; width: 100%; max-width: var(--play-w); height: var(--play-h); margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap-2); }
+.play { position: relative; width: 100%; max-width: var(--play-w); height: calc(var(--play-h) + env(safe-area-inset-bottom, 0px)); margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap-2); }
 .turn { display: flex; align-items: center; gap: var(--gap-2); min-height: var(--tap); }
 .turn:has(.prompt:empty) { display: none; }
 .turn .btn { flex: none; margin-left: auto; }
 .prompt { font-weight: 600; line-height: 1.25; flex: 1; min-width: 0; }
 .prompt:empty { display: none; }
 /* The hand lies open, each card beside the next. Where the screen is too narrow for all of them, it is swiped sideways. */
-.hand { display: flex; gap: var(--gap-2); height: var(--hand-h); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none; transition: opacity var(--slide), transform var(--slide); }
+.hand { display: flex; gap: var(--gap-2); height: calc(var(--hand-show) + env(safe-area-inset-bottom, 0px)); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none; transition: opacity var(--slide), transform var(--slide); }
 .hand::-webkit-scrollbar { display: none; }
 /* While a card is up the rest of the hand makes way, and it comes back as the card does. The place of the card stays empty for it. */
 .hand[data-away] { opacity: 0; transform: translateY(var(--gap-2)); pointer-events: none; }
@@ -265,6 +270,8 @@ button, input { font: inherit; color: inherit; }
 /* A playing card: the picture of what it does, its name, and its text once it is taken up. */
 .card, .risen { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; background: var(--card); color: var(--card-ink); border: 0; border-radius: var(--corner-card); }
 .card { width: var(--hand-w); height: var(--hand-h); cursor: pointer; }
+/* A card in the hand goes on under the edge of the screen: only its picture and its name are in view. */
+.hand .card { height: calc(100% + var(--gap-5)); }
 /* In the hand the picture is whole, as on the card taken up. */
 .card .face-picture { height: auto; aspect-ratio: 8 / 5; }
 .card:disabled { cursor: default; filter: brightness(0.82); }
@@ -272,12 +279,12 @@ button, input { font: inherit; color: inherit; }
 .face-picture svg { display: block; width: 100%; height: 100%; }
 .face-number { font: 600 22px var(--font); text-anchor: middle; } /* own size: a drawing in its own units */
 .face-name { padding: var(--gap-1) 0 0 var(--card-rim); font-size: var(--text-xs); line-height: 1.15; }
-.risen { position: absolute; left: 0; bottom: 0; width: var(--up-w); height: var(--up-h); transform-origin: 0 0; box-shadow: var(--lifted); }
+.risen { position: absolute; left: 0; bottom: var(--foot-clear); width: var(--up-w); height: var(--up-h); transform-origin: 0 0; box-shadow: var(--lifted); }
 .risen .face-picture { height: 38%; }
 .risen .face-name { padding: var(--gap-2) var(--gap-2) 0; font-size: var(--text-m); }
 .face-text { padding: var(--gap-1) var(--gap-2) var(--gap-2); font-size: var(--text-xs); line-height: 1.3; color: var(--card-dim); }
 /* Beside the card: what is asked, Back and Confirm. A long sentence grows upwards, over the foot of the map. */
-.orders { animation: orders-in var(--slide) backwards; position: absolute; left: calc(var(--up-w) + var(--gap-3)); right: 0; bottom: 0; min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: var(--gap-2); background: var(--night); }
+.orders { animation: orders-in var(--slide) backwards; position: absolute; left: calc(var(--up-w) + var(--gap-3)); right: 0; bottom: var(--foot-clear); min-height: calc(100% - var(--foot-clear)); display: flex; flex-direction: column; justify-content: space-between; gap: var(--gap-2); background: var(--night); }
 .orders .prompt { flex: none; }
 @media (max-width: 359px) { .orders .prompt { font-size: var(--text-s); } }
 .orders .row { justify-content: flex-start; }
@@ -304,7 +311,13 @@ button.tray-place[aria-pressed="true"] { border-style: solid; background: var(--
 /* On a phone the card rises over the corner of the map where its tools are. They would hide land higher up: two fingers zoom there. */
 @media (max-width: 719px) and (min-height: 521px) { .table[data-card-up] .zoom-tools { visibility: hidden; } }
 /* A short phone has no table under the map to rise over: there the foot grows with the card, so that no land lies under it. */
-@media (max-height: 640px) and (max-width: 559px) { .table[data-card-up] .play { height: var(--up-h); } }
+/* The card taken up rises over the court above the hand, which makes way for it and for what is asked. Not on a low screen: there the court stands beside the bar. */
+@media not ((max-height: 520px) and (min-width: 560px)) {
+  .table[data-card-up] .side { visibility: hidden; }
+}
+/* What is asked stands beside the whole card, which is higher than the hand. */
+.table[data-card-up] .orders { min-height: var(--up-h); }
+@media (max-height: 640px) and (max-width: 559px) { .table[data-card-up] .play { height: calc(var(--up-h) + var(--foot-clear)); } }
 .woods { position: absolute; }
 .end { padding: var(--gap-2) 0; display: flex; flex-direction: column; gap: var(--gap-2); }
 
@@ -387,6 +400,6 @@ button.tray-place[aria-pressed="true"] { border-style: solid; background: var(--
 /* A low screen (a phone on its side): court and supply beside the bar, the hand beside the map, at the bottom. */
 @media (max-height: 520px) and (min-width: 560px) {
   .table { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; grid-template-areas: "bar side" "map foot"; }
-  .side { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding-bottom: var(--gap-2); }
-  .foot { border-top: 0; border-left: 1px solid var(--line); justify-content: flex-end; padding-bottom: max(var(--gap-2), env(safe-area-inset-bottom)); }
+  .side { border-top: 0; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .foot { border-left: 1px solid var(--line); justify-content: flex-end; padding-top: var(--gap-2); }
 }

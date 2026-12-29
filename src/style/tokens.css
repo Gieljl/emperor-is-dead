@@ -51,9 +51,11 @@
   /* A card in the hand, a card taken up, and the foot that holds either: a line of a button's height above the hand. */
   --hand-w: 100px;
   --hand-h: 123px;
+  /* What of a card in the hand is in view: its picture and its name. The bare paper under them falls off the bottom of the screen. */
+  --hand-show: 100px;
   --up-w: 166px;
   --up-h: 232px;
-  --play-h: calc(var(--tap) + var(--gap-2) + var(--hand-h));
+  --play-h: calc(var(--tap) + var(--gap-2) + var(--hand-show));
   /* The line of the supply in the corner of the map: the news of a move stands under it. */
   --supply-h: 2.25rem;
   --supply-w: 4rem;
