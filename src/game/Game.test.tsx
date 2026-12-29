@@ -193,7 +193,7 @@ describe("the game on screen", () => {
     expect(stored().moves).toHaveLength(1);
     // The card lies on the player's pile, face up for everyone, with the number of cards played.
     expect(all("[data-pile]").map((p) => [p.dataset.pile, p.dataset.last])).toEqual(expect.arrayContaining([["1", "assemble"], ["0", undefined]]));
-    expect($("[data-pile='1']")!.getAttribute("aria-label")).toBe("1 card played, the last one Assemble");
+    expect($("[data-pile='1']")!.getAttribute("aria-label")).toBe("7 cards in the hand. 1 played, the last one Assemble.");
     // Each action has a message of its own: the card first, the follower taken to the court after it.
     expect($("[data-news]")!.textContent).toMatch(/^Player 1 plays Assemble: [^.]*\. $/);
     expect(all("[data-card]")).toHaveLength(8); // the hand of player 2

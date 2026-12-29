@@ -5,6 +5,7 @@
 //   yarn shots --screen phone,landscape          only these screens
 //   yarn shots --tap '[data-card]' --tap '.edge-choice'   with something tapped first
 //   yarn shots --level hard --seed 3             another game
+//   yarn shots --proposals look:bold             one proposal of several (trial/Proposals.tsx)
 //   yarn shots --name swap                       a name behind the pictures' own, to keep several
 //   yarn shots --screen computer --view mini     the computer, showing the game at the size of a phone
 //
@@ -22,7 +23,7 @@ const SCREENS = JSON.parse(readFileSync("trial/screens.json", "utf8"));
 const screens = list("screen", Object.keys(SCREENS).join(","));
 const moments = list("at", "middle");
 const taps = all("tap");
-const more = ["level", "seed", "view"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
+const more = ["level", "seed", "view", "proposals"].flatMap((name) => (all(name)[0] ? [`&${name}=${all(name)[0]}`] : [])).join("");
 
 const PORT = 4183;
 const server = spawn("node_modules/.bin/vite", ["--config", "trial/vite.config.ts", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });

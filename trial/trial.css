@@ -7,3 +7,7 @@
 .views-phone { position: absolute; left: 0; top: 0; transform-origin: 0 0; border: 1px solid var(--line); border-radius: var(--corner-card); background: var(--night); }
 .views-whole { flex: 1; min-height: 0; position: relative; }
 .views-whole :is(.table, .page, .home, .camp) { height: 100%; }
+/* The choice between proposals (Proposals.tsx): a low line above the game. */
+.proposals { flex: none; padding-top: env(safe-area-inset-top, 0px); }
+.proposals button { min-height: 2.25rem; font-size: var(--text-xs); }
+.views .views { height: 100%; }

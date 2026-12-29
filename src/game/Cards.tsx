@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { CARDS, CardId, FACTIONS, Faction, SUPPORT_OF } from "./engine/data";
 import { contours, flowing, hills } from "./map/contours";
 import { GROUND, NIGHT, PALE } from "./map/draw";
@@ -121,27 +122,101 @@ function Scene({ theme, card }: { theme: Theme; card: CardId }) {
 }
 
 /** The picture of a card: its ground, and on it what the card does. `bare` leaves the pieces out. */
-export function Picture({ theme, card, bare }: { theme: Theme; card: CardId; bare?: boolean }) {
+export function Picture({ theme, card, bare }: { theme?: Theme; card: CardId; bare?: boolean }) {
   return (
     <svg viewBox={`${BOX[0]} ${BOX[1]} ${BOX[2] - BOX[0]} ${BOX[3] - BOX[1]}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <Ground card={card} />
-      {!bare && <Scene theme={theme} card={card} />}
+      {!bare && theme && <Scene theme={theme} card={card} />}
     </svg>
   );
 }
 
-/**
- * The cards a player has played, in a pile beside the court. Only the last one lies face up, for everyone to see:
- * its picture, with the number of cards on a tab that sticks out from behind the pile.
- */
-export function Pile({ theme, played }: { theme: Theme; played: CardId[] }) {
-  const last = played.at(-1);
-  const said = last ? `${played.length} ${played.length === 1 ? "card" : "cards"} played, the last one ${theme.cards[last].name}` : "No card played yet";
+/** How long a card is on its way up out of the hand, and back into it. The hand makes way in the same time (--slide). */
+const WAY = 250;
+const EASE = "cubic-bezier(0.3, 0, 0.2, 1)";
+
+/** Where the card taken up stood when it was played: its way to the pile starts there. */
+let risenAt: { card: CardId; box: DOMRect } | null = null;
+
+/** A card that is played is seen once, large, before it lies on the pile: this long on its way there, and this long in view first when another player plays it. */
+const TO_PILE = 550;
+const SHOWN = 900;
+/** The size at which a card of another player is shown before it goes to the pile. */
+const SHOW = { width: 110, height: 150 };
+
+/** The back of a card: the open sand at night, in a rim of paper. */
+function Back() {
   return (
-    <span className="pile" role="img" aria-label={said} title={said} data-pile={played.length} data-last={last}>
-      <span className="pile-n">{played.length}</span>
-      <span className={last ? (played.length > 1 ? "pile-card pile-more" : "pile-card") : "pile-card pile-none"}>{last && <Picture theme={theme} card={last} />}</span>
+    <span className="back">
+      <Picture card="assemble" bare />
     </span>
+  );
+}
+
+/**
+ * The cards of a player beside the court: those still in the hand, face down with their number on the back, and
+ * those played, in a pile. Only the last one played lies face up, for everyone to see, with the number of the pile on
+ * its paper (the owner chose this on 29 December 2026). A card that is played goes there in sight.
+ */
+export function Pile({ theme, played, hand }: { theme: Theme; played: CardId[]; hand: number }) {
+  const root = React.useRef<HTMLSpanElement>(null);
+  /** The card on its way to the pile: until it lies there, the pile is as it was. */
+  const [flight, setFlight] = React.useState<{ card: CardId; from: DOMRect | null; own: boolean } | null>(null);
+  const seen = React.useRef(played.length);
+  React.useLayoutEffect(() => {
+    const was = seen.current;
+    seen.current = played.length;
+    const card = played.at(-1);
+    if (played.length !== was + 1 || !card || still() || !root.current?.animate) return setFlight(null);
+    const own = !!root.current.closest(".mine") && risenAt?.card === card;
+    setFlight({ card, from: own ? risenAt!.box : (root.current.querySelector("[data-in-hand]")?.getBoundingClientRect() ?? null), own });
+    risenAt = null;
+  }, [played.length]);
+  const lying = flight ? played.slice(0, -1) : played;
+  const inHand = flight ? hand + 1 : hand;
+  const last = lying.at(-1);
+  const said = `${hand} ${hand === 1 ? "card" : "cards"} in the hand. ${played.length ? `${played.length} played, the last one ${theme.cards[played.at(-1)!].name}` : "No card played yet"}.`;
+  return (
+    <span ref={root} className="pile" role="img" aria-label={said} title={said} data-pile={played.length} data-last={played.at(-1)}>
+      <span className={inHand ? "pile-card pile-back" : "pile-card pile-none"} data-in-hand>
+        {inHand > 0 && <Back />}
+        {inHand > 0 && <b className="pile-count">{inHand}</b>}
+      </span>
+      <span className={last ? "pile-card" : "pile-card pile-none"} data-pile-top>
+        {last && <Picture theme={theme} card={last} />}
+        {last && <b className="pile-count">{lying.length}</b>}
+      </span>
+      {flight && <Flight theme={theme} {...flight} to={() => root.current?.querySelector("[data-pile-top]")?.getBoundingClientRect()} onLanded={() => setFlight(null)} />}
+    </span>
+  );
+}
+
+/** A played card on its way to the pile: from where it was taken up, or out of the hand of another player, who shows it first. */
+function Flight({ theme, card, from, own, to, onLanded }: { theme: Theme; card: CardId; from: DOMRect | null; own: boolean; to: () => DOMRect | undefined; onLanded: () => void }) {
+  const el = React.useRef<HTMLSpanElement>(null);
+  const landed = React.useRef(onLanded);
+  landed.current = onLanded;
+  const pile = to();
+  // Its own card flies from where it stood. Another player's is shown beside that player's pile, inside the screen.
+  const below = !!pile && pile.top < innerHeight / 2;
+  const box =
+    own && from
+      ? { left: from.left, top: from.top, width: from.width, height: from.height }
+      : pile && { ...SHOW, left: Math.max(8, Math.min(innerWidth - SHOW.width - 8, pile.left + pile.width / 2 - SHOW.width / 2)), top: below ? pile.bottom + 12 : pile.top - SHOW.height - 12 };
+  React.useLayoutEffect(() => {
+    if (!el.current || !box || !pile) return landed.current();
+    const onto = (r: DOMRect) => `translate(${r.left - box.left}px, ${r.top - box.top}px) scale(${r.width / box.width}, ${r.height / box.height})`;
+    const steps = own || !from ? [{ transform: "none" }, { transform: onto(pile) }] : [{ transform: onto(from), opacity: 0.4 }, { transform: "none", opacity: 1, offset: 0.2 }, { transform: "none", offset: SHOWN / (SHOWN + TO_PILE) }, { transform: onto(pile) }];
+    const flight = el.current.animate(steps, { duration: own || !from ? TO_PILE : SHOWN + TO_PILE, easing: EASE, fill: "forwards" });
+    flight.onfinish = () => landed.current();
+    return () => flight.cancel();
+  }, []);
+  if (!box) return null;
+  return createPortal(
+    <span ref={el} className="to-pile" style={box} data-to-pile={card}>
+      <CardFace theme={theme} card={card} />
+    </span>,
+    document.body,
   );
 }
 
@@ -163,9 +238,6 @@ export function CardFace({ theme, card, text, tray }: { theme: Theme; card: Card
 }
 
 
-/** How long a card is on its way up out of the hand, and back into it. The hand makes way in the same time (--slide). */
-const WAY = 250;
-const EASE = "cubic-bezier(0.3, 0, 0.2, 1)";
 
 /** Where a card lay in the hand when it was taken up. */
 export type From = { left: number; top: number; width: number; height: number } | null;
@@ -184,6 +256,11 @@ export function RisenCard({ theme, card, from, leaving, onGone, children }: { th
     if (slot?.width) from = slot;
     return el?.animate && from && to?.width && !still() ? `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` : null;
   };
+  // Where it stands, for its way to the pile once it is played. Put back, it goes nowhere.
+  React.useLayoutEffect(() => {
+    const at = box.current?.getBoundingClientRect();
+    risenAt = !leaving && at?.width ? { card, box: at } : null;
+  });
   React.useLayoutEffect(() => {
     const rise = down();
     if (!rise) return;
