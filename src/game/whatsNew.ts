@@ -34,6 +34,14 @@ export interface NewsItem {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29",
+    title: "A tutorial",
+    date: "29 December 2026",
+    items: [
+      { tag: "new", text: "Learn to play: two short lessons on the map itself, one on your first turns and one on the end of a game. On the homepage, and behind the signpost where a game starts." },
+    ],
+  },
+  {
     id: "2026-12-28",
     title: "Online, and looking back",
     date: "28 December 2026",

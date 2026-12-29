@@ -14,6 +14,7 @@ import "@fontsource/josefin-sans/400.css";
 import "@fontsource/josefin-sans/600.css";
 import "../src/style/tokens.css";
 import "../src/game/game.css";
+import "../src/game/tutorial/tutorial.css";
 import "../src/game/online.css";
 import "./trial.css";
 import * as React from "react";

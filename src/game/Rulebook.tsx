@@ -27,6 +27,7 @@ const BUTTONS: [SignName, string, string][] = [
   ["whole", "Whole map", "Puts the whole map back in view."],
   ["home", "Homepage", "From the start of a game back to the homepage."],
   ["book", "Rulebook", "These rules."],
+  ["learn", "Tutorial", "Two short lessons, played on the map itself."],
   ["gear", "Settings", "Animations, your name online, notifications and the Home Screen."],
   ["games", "In progress", "Your games on this device and online. A tap goes on with one."],
   ["device", "This device", "A new game here: against the computer, or with people who take turns."],
