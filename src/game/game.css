@@ -3,7 +3,7 @@
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--night); color: var(--pale); font: 400 var(--text-m)/1.4 var(--font); -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
 /* On every page something dark sticks to the top, also where there is no bar: see index.html. */
-.top-edge { position: fixed; top: 0; left: 0; right: 0; height: var(--gap-3); background-color: var(--night); pointer-events: none; }
+.top-edge { position: fixed; top: 0; left: 0; right: 0; z-index: -1; height: var(--gap-3); background-color: var(--night); pointer-events: none; }
 h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 h1 { font: 600 var(--text-title)/1.05 var(--font); letter-spacing: 0.02em; }
@@ -259,7 +259,7 @@ button, input { font: inherit; color: inherit; }
 .prompt { font-weight: 600; line-height: 1.25; flex: 1; min-width: 0; }
 .prompt:empty { display: none; }
 /* The hand lies open, each card beside the next. Where the screen is too narrow for all of them, it is swiped sideways. */
-.hand { display: flex; gap: var(--gap-2); height: calc(var(--hand-h) + env(safe-area-inset-bottom, 0px)); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none; transition: opacity var(--slide), transform var(--slide); }
+.hand { display: flex; gap: var(--gap-2); height: calc(var(--hand-show) + env(safe-area-inset-bottom, 0px)); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: none; transition: opacity var(--slide), transform var(--slide); }
 .hand::-webkit-scrollbar { display: none; }
 /* While a card is up the rest of the hand makes way, and it comes back as the card does. The place of the card stays empty for it. */
 .hand[data-away] { opacity: 0; transform: translateY(var(--gap-2)); pointer-events: none; }
@@ -270,7 +270,8 @@ button, input { font: inherit; color: inherit; }
 /* A playing card: the picture of what it does, its name, and its text once it is taken up. */
 .card, .risen { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; background: var(--card); color: var(--card-ink); border: 0; border-radius: var(--corner-card); }
 .card { width: var(--hand-w); height: var(--hand-h); cursor: pointer; }
-.hand .card { height: 100%; }
+/* A card in the hand goes on under the edge of the screen: only its picture and its name are in view. */
+.hand .card { height: calc(100% + var(--gap-5)); }
 /* In the hand the picture is whole, as on the card taken up. */
 .card .face-picture { height: auto; aspect-ratio: 8 / 5; }
 .card:disabled { cursor: default; filter: brightness(0.82); }
@@ -313,8 +314,9 @@ button.tray-place[aria-pressed="true"] { border-style: solid; background: var(--
 /* The card taken up rises over the court above the hand, which makes way for it and for what is asked. Not on a low screen: there the court stands beside the bar. */
 @media not ((max-height: 520px) and (min-width: 560px)) {
   .table[data-card-up] .side { visibility: hidden; }
-  .table[data-card-up] .orders { min-height: var(--up-h); }
 }
+/* What is asked stands beside the whole card, which is higher than the hand. */
+.table[data-card-up] .orders { min-height: var(--up-h); }
 @media (max-height: 640px) and (max-width: 559px) { .table[data-card-up] .play { height: calc(var(--up-h) + var(--foot-clear)); } }
 .woods { position: absolute; }
 .end { padding: var(--gap-2) 0; display: flex; flex-direction: column; gap: var(--gap-2); }

@@ -386,6 +386,8 @@ async function lessons(browser, screen) {
       if (!seen.has(step)) seen.add(step), await shot(step);
     }
     // While a card is played the lesson's words stand beside it, whole and on the screen with the buttons under them.
+    // The card comes up from the hand, whose cards go on under the edge of the screen: it is looked at once it has arrived.
+    await page.evaluate(() => Promise.all((document.querySelector(".risen")?.getAnimations() ?? []).map((a) => a.finished.catch(() => {}))));
     if ((await page.locator(".orders").count()) && !(await risen(page))) throw new Error(`${lesson}: the card or the words beside it do not fit the screen ("${said}")`);
     // What is asked for is tapped where it is: nothing may lie over it.
     const tap = async (target, name) => {
