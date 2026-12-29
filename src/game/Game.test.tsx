@@ -194,7 +194,8 @@ describe("the game on screen", () => {
     // The card lies on the player's pile, face up for everyone, with the number of cards played.
     expect(all("[data-pile]").map((p) => [p.dataset.pile, p.dataset.last])).toEqual(expect.arrayContaining([["1", "assemble"], ["0", undefined]]));
     expect($("[data-pile='1']")!.getAttribute("aria-label")).toBe("1 card played, the last one Assemble");
-    expect($("[data-news]")!.textContent).toMatch(/^Player 1 plays Assemble: .* Player 1 summons /);
+    // Each action has a message of its own: the card first, the follower taken to the court after it.
+    expect($("[data-news]")!.textContent).toMatch(/^Player 1 plays Assemble: [^.]*\. $/);
     expect(all("[data-card]")).toHaveLength(8); // the hand of player 2
     click($("[data-menu]"));
     click(all(".menu button").find((b) => b.textContent!.trim() === "Take back the last move"));
@@ -305,6 +306,10 @@ describe("the game on screen", () => {
     act(() => vi.advanceTimersByTime(pace.think));
     expect(stored().moves).toHaveLength(2);
     expect($("[data-news]")!.textContent).toMatch(/^Computer p/);
+    // The news goes away by itself, also where it had more than one message.
+    act(() => vi.advanceTimersByTime(20000));
+    expect($("[data-news]")).toBeNull();
+    expect(stored().moves).toHaveLength(2);
     expect(all("[data-card]")).toHaveLength(8);
     click($("[data-menu]"));
     click(all(".menu button").find((b) => b.textContent!.trim() === "Take back the last move"));

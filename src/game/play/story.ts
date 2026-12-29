@@ -2,7 +2,7 @@
 // struggle it was made in. Nothing is worked out here but where each move belongs.
 
 import { CardId, Faction, RegionId } from "../engine/data";
-import { Count, Effect, GameState, RegionResult, Result, Seat, contested } from "../engine/engine";
+import { Count, Effect, GameState, RegionResult, Result, Seat, afterEffect, contested } from "../engine/engine";
 
 /** One move, and what it led to. */
 export interface Told {
@@ -28,6 +28,29 @@ export interface Chapter {
   moves: Told[];
 }
 
+/**
+ * The positions of the game with one more for each card that was followed by a summons: the board after
+ * the card, before the follower went to the court. So a card and its summons are two steps to look back at.
+ */
+export function perAction(states: GameState[]): GameState[] {
+  const out = [states[0]];
+  for (let i = 1; i < states.length; i++) {
+    const next = states[i];
+    const play = next.events.find((e) => e.t === "play");
+    const k = next.events.findIndex((e) => e.t === "summon");
+    if (play?.t !== "play" || k < 0) {
+      out.push(next);
+      continue;
+    }
+    const mid = afterEffect(states[i - 1], play.effect);
+    mid.events = next.events.slice(0, k);
+    // The card has left the hand by then.
+    mid.players = mid.players.map((p, seat) => (seat === play.seat ? { ...p, hand: next.players[seat].hand, played: next.players[seat].played } : p));
+    out.push(mid, { ...next, events: next.events.slice(k) });
+  }
+  return out;
+}
+
 /** `states` are the positions of the game: before the first move, and after each one. */
 export function storyOf(states: GameState[]): Chapter[] {
   const chapters: Chapter[] = [];
@@ -35,7 +58,7 @@ export function storyOf(states: GameState[]): Chapter[] {
     const before = states[step - 1];
     const told: Told = { step, seat: before.turn };
     for (const e of states[step].events) {
-      if (e.t === "pass" || e.t === "play") told.seat = e.seat;
+      if (e.t === "pass" || e.t === "play" || e.t === "summon") told.seat = e.seat;
       if (e.t === "play") told.play = { card: e.card, effect: e.effect };
       else if (e.t === "summon") told.summon = { region: e.region, faction: e.faction };
       else if (e.t === "struggle") told.struggle = { region: e.region, followers: e.followers, result: e.result };
