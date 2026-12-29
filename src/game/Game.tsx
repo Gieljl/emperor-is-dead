@@ -16,7 +16,7 @@ import { MatchView, OnlineEntry, findGame, listGames, gameInAddress, inviteInAdd
 import { News } from "./News";
 import { PieceIcon, Sign, Woods } from "./pieces";
 import { Pick, nextPicks, onCard, placedBy, previewOf, putTogether, samePick, waysOf } from "./play/picks";
-import { storyOf } from "./play/story";
+import { perAction, storyOf } from "./play/story";
 import { Chapter, Rulebook } from "./Rulebook";
 import { Settings } from "./Settings";
 import { Saved, loadSaved, replay, storeSaved } from "./saved";
@@ -287,6 +287,8 @@ function OnlineGame({ theme, entry, onLeave, onOpen, onRules, onSettings }: { th
 
 /** How long the news of the last move stays over the map, in ms: time to read one sentence. */
 const NEWS_STAYS = 5000;
+/** Where a move did more (a card, then a follower to the court, then a region decided), each message has this long before the next. */
+const NEWS_EACH = 3500;
 
 function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void; onSettings: () => void; /** On this device: back to where games start. The game waits there. */ onCamp?: () => void; online?: OnlineSeat }) {
   const states = React.useMemo(() => replay(saved), [saved]);
@@ -296,7 +298,9 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   /** Looking back: the number of the position on screen. */
   const [back, setBack] = React.useState<number | null>(null);
   const [popup, setPopup] = React.useState<Popup>(null);
-  const story = React.useMemo(() => storyOf(states), [states]);
+  // History has a step for each action: a card and the summons after it are two (the owner's choice, 29 December 2026).
+  const told = React.useMemo(() => perAction(states), [states]);
+  const story = React.useMemo(() => storyOf(told), [told]);
   /** What stands under the map while looking back: the timeline, the log, both or neither. */
   const [view, setView] = React.useState<View>(loadView);
   const turnOn = (change: Partial<View>) => {
@@ -308,7 +312,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   const lookBack = () => {
     setSel(null);
     setPopup(null);
-    setBack(states.length - 1);
+    setBack(told.length - 1);
   };
 
   const seat = live.turn;
@@ -326,7 +330,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   const after = effect ? afterEffect(live, effect) : null;
   const summons = after ? summonsOf(after) : [];
   const move: Move | null = sel && effect && (sel.summon || !summons.length) ? { t: "play", seat, card: sel.card, effect, summon: sel.summon } : null;
-    const shown: GameState = looking ? states[back] : move ? applyMove(live, move) : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
+    const shown: GameState = looking ? told[back] : move ? applyMove(live, move) : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
 
   /** A region was decided: the map shows it first, unless the player wants no movement. */
   const showStruggle = () => {
@@ -402,10 +406,15 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   const held = !effect && lying.length ? (tap?.k === "put" ? tap.faction : sel!.held && lying.includes(sel!.held) ? sel!.held : lying[0]) : undefined;
   /** The move whose news was tapped away. */
   const [read, setRead] = React.useState(-1);
+  /** Which message of the last move stands over the map: they come one after the other, as the actions did. */
+  const [newsAt, setNewsAt] = React.useState(0);
   // The news of the last move goes away by itself: History is where a move is looked at again.
   React.useEffect(() => {
-    const t = setTimeout(() => setRead(saved.moves.length), NEWS_STAYS);
-    return () => clearTimeout(t);
+    setNewsAt(0);
+    const n = Math.max(1, live.events.filter((e) => e.t !== "end").length);
+    const each = n > 1 ? NEWS_EACH : NEWS_STAYS;
+    const timers = Array.from({ length: n }, (_, i) => setTimeout(() => (i + 1 < n ? setNewsAt(i + 1) : setRead(saved.moves.length)), (i + 1) * each));
+    return () => timers.forEach(clearTimeout);
   }, [saved.moves.length]);
   /** Where the card lay in the hand, for its way up. */
   const from = React.useRef<From>(null);
@@ -510,7 +519,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
         // Looking back: a band says so, with the way back on it.
         <div className="band" data-band>
           <p aria-live="polite">
-            <Sign name="history" /> <b>History</b> <span data-prompt>{back === 0 ? "the start of the game" : `move ${back} of ${states.length - 1}`}</span>
+            <Sign name="history" /> <b>History</b> <span data-prompt>{back === 0 ? "the start of the game" : `move ${back} of ${told.length - 1}`}</span>
           </p>
           <button className="band-leave" onClick={() => setBack(null)} aria-label="Back to the game" title="Back to the game" data-leave-history>
             <Sign name="close" />
@@ -566,10 +575,16 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
             </>
           )}
         </div>
+        {/* Looking back, the news of the move on the map stands there as long as the move does. */}
+        {looking && back! > 0 && (
+          <p className="news news-then" data-news-then>
+            <News theme={theme} names={names} events={told[back!].events.filter((e) => e.t !== "end")} />
+          </p>
+        )}
         {!sel && !looking && last.length > 0 && !over && read !== saved.moves.length && (
-          // What the last move did lies over the head of the map for a moment, which keeps its size from turn to turn. A tap puts it away sooner.
+          // What the last move did lies over the head of the map for a moment, one message for each action. A tap puts it away sooner.
           <button className="news" onClick={() => setRead(saved.moves.length)} data-news>
-            <News theme={theme} names={names} events={last} />
+            <News theme={theme} names={names} events={last.slice(newsAt, newsAt + 1)} />
           </button>
         )}
       </div>
