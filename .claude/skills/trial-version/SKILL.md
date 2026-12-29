@@ -48,8 +48,13 @@ What the owner wants of a trial version:
   explanation above it. Explain in the message.
 - **A game that is under way**, with its start and every move, so that History
   and taking back work.
-- **Several proposals:** each its own trial version. Name a proposal by what
-  it looks like, and show them beside each other in one picture too.
+- **Several proposals: one trial version with a choice above the game** that
+  switches between them while the game goes on, never a trial version each
+  (the owner, 29 December 2026). `trial/Proposals.tsx` does it:
+  `VITE_TRIAL="at=middle&proposals=piles:numbers,fan,words&names=..." yarn trial:build`
+  sets `data-piles` on the page; the game reads it where the proposals differ.
+  Name a proposal by what it looks like, and show them beside each other in
+  one picture too.
 - The question with it is short: what is different, and what to choose.
 
 ## After the choice

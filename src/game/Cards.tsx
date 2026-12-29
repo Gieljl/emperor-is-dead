@@ -141,6 +141,8 @@ const EASE = "cubic-bezier(0.3, 0, 0.2, 1)";
  */
 export type Piles = "numbers" | "fan" | "words";
 const PILES: Piles[] = ["numbers", "fan", "words"];
+/** The trial version says so when another proposal is chosen. */
+const onProposal = (heard: () => void) => (addEventListener("proposal", heard), () => removeEventListener("proposal", heard));
 export const pilesNow = (): Piles => PILES.find((p) => typeof document !== "undefined" && p === document.documentElement.dataset.piles) ?? "numbers";
 
 /** Where the card taken up stood when it was played: its way to the pile starts there. */
@@ -166,7 +168,7 @@ function Back() {
  * Only the last one played lies face up, for everyone to see. A card that is played goes there in sight.
  */
 export function Pile({ theme, played, hand }: { theme: Theme; played: CardId[]; hand: number }) {
-  const how = pilesNow();
+  const how = React.useSyncExternalStore(onProposal, pilesNow, pilesNow);
   const root = React.useRef<HTMLSpanElement>(null);
   /** The card on its way to the pile: until it lies there, the pile is as it was. */
   const [flight, setFlight] = React.useState<{ card: CardId; from: DOMRect | null; own: boolean } | null>(null);

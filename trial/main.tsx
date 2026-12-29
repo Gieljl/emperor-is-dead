@@ -6,6 +6,7 @@
 //   &level=hard           the computer's level (easy, normal, hard)
 //   &seed=7               another game
 //   &piles=fan            a proposal for the cards beside a court: numbers, fan or words
+//   &proposals=piles:numbers,fan,words   several proposals with a choice above the game, see Proposals.tsx
 //   &view=mini            on a computer: at the size of a phone, see Views.tsx
 //
 // VITE_TRIAL holds the same for a build that has no address to read them from:
@@ -24,6 +25,7 @@ import { LEVELS, Level } from "../src/game/ai/ai";
 import { Game } from "../src/game/Game";
 import { DUNE } from "../src/game/themes/dune";
 import { MOMENTS, OPENINGS } from "./moments";
+import { Proposals } from "./Proposals";
 import { Views } from "./Views";
 
 const asked = new URLSearchParams(location.search);
@@ -37,14 +39,13 @@ const at = param("at") ?? "middle";
 const moment = MOMENTS[at] ?? MOMENTS.middle;
 document.documentElement.dataset.trial = at;
 if (param("piles")) document.documentElement.dataset.piles = param("piles")!;
+const game = (
+  <Proposals asked={param("proposals")} names={param("names")}>
+    <Game theme={DUNE} start={moment(level, seed)} opening={OPENINGS[at]} />
+  </Proposals>
+);
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {asked.has("alone") ? (
-      <Game theme={DUNE} start={moment(level, seed)} opening={OPENINGS[at]} />
-    ) : (
-      <Views first={param("view")}>
-        <Game theme={DUNE} start={moment(level, seed)} opening={OPENINGS[at]} />
-      </Views>
-    )}
+    {asked.has("alone") ? game : <Views first={param("view")}>{game}</Views>}
   </React.StrictMode>,
 );
