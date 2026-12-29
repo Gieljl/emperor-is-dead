@@ -37,6 +37,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
 - **A button that goes somewhere has its sign**: all signs are in `Sign` (`pieces.tsx`), plain lines on a grid of 24. A new button with a sign is explained in the last chapter of the rulebook (`BUTTONS` in `Rulebook.tsx`).
 - **Tabs and choices look different.** Tabs (`.tabs`) go to another page, each with its sign over its name, and the open one runs on into the page under it. A choice (`.seg`) sets something and has a line under the chosen one.
 - **A setting is a `Setting`** (`Settings.tsx`): its sign and name on the left, the choice on the right, and one sentence where the name does not say enough.
+- **The news of the last move stays five seconds and then goes away by itself** (`NEWS_STAYS` in `Game.tsx`); the owner asked for this on 29 December 2026. A move is looked at again in History.
 - **A shape as well as a colour** tells the factions apart.
 - **A home has a line round it in the colour of its faction's pieces**, with a pale edge as the pieces have (`.edge-home` in `Board.tsx`); the owner chose this on 28 December 2026. The struggle that is now has a heavy pale line on a dark one, and its land is lit (`.edge-now`).
 - Letters have a contrast of at least 4.5 to 1 on what they stand on.

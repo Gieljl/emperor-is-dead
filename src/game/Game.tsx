@@ -285,6 +285,9 @@ function OnlineGame({ theme, entry, onLeave, onOpen, onRules, onSettings }: { th
   );
 }
 
+/** How long the news of the last move stays over the map, in ms: time to read one sentence. */
+const NEWS_STAYS = 5000;
+
 function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void; onSettings: () => void; /** On this device: back to where games start. The game waits there. */ onCamp?: () => void; online?: OnlineSeat }) {
   const states = React.useMemo(() => replay(saved), [saved]);
   const live = states.at(-1)!;
@@ -399,6 +402,11 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   const held = !effect && lying.length ? (tap?.k === "put" ? tap.faction : sel!.held && lying.includes(sel!.held) ? sel!.held : lying[0]) : undefined;
   /** The move whose news was tapped away. */
   const [read, setRead] = React.useState(-1);
+  // The news of the last move goes away by itself: History is where a move is looked at again.
+  React.useEffect(() => {
+    const t = setTimeout(() => setRead(saved.moves.length), NEWS_STAYS);
+    return () => clearTimeout(t);
+  }, [saved.moves.length]);
   /** Where the card lay in the hand, for its way up. */
   const from = React.useRef<From>(null);
   const pass = () => (live.passes === names.length - 1 ? setPopup("pass") : commit({ t: "pass", seat }));
@@ -550,7 +558,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
           )}
         </div>
         {!sel && !looking && last.length > 0 && !over && read !== saved.moves.length && (
-          // What the last move did lies over the head of the map, which keeps its size from turn to turn. A tap puts it away.
+          // What the last move did lies over the head of the map for a moment, which keeps its size from turn to turn. A tap puts it away sooner.
           <button className="news" onClick={() => setRead(saved.moves.length)} data-news>
             <News theme={theme} names={names} events={last} />
           </button>
