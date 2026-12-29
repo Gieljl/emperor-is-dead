@@ -80,7 +80,8 @@ const DOWN = [THICK, THICK * 0.8, THICK * 0.6, THICK * 0.4, THICK * 0.2];
  * from above, so that its side shows and its top is foreshortened. A plain shape
  * below it is its shadow.
  */
-export function Block({ theme, faction }: { theme: Theme; faction: Wood }) {
+/** With `edge` a pale line stands round the whole piece, in its own shape: it is the chosen one. Drawn as a line and not as a CSS filter, which an iPhone does not draw on a piece in the map. */
+export function Block({ theme, faction, edge }: { theme: Theme; faction: Wood; edge?: boolean }) {
   const size = `scale(${SCALE} ${SCALE * SLANT})`;
   const top = `translate(0 ${-THICK / 2}) ${size}`;
   const color = woodOf(theme, faction);
@@ -88,6 +89,7 @@ export function Block({ theme, faction }: { theme: Theme; faction: Wood }) {
   return (
     <>
       <path d={d} transform={`translate(4 ${THICK / 2 + 4}) ${size}`} fill="#0b1014" fillOpacity=".45" />
+      {edge && [THICK / 2, 0, -THICK / 2].map((y) => <path key={y} d={d} transform={`translate(0 ${y}) ${size}`} className="piece-edge" strokeLinejoin="round" />)}
       {/* A dark line round the whole piece sets it off from ground of its own colour. */}
       <path d={d} transform={`translate(0 ${THICK / 2}) ${size}`} fill={NIGHT} stroke={NIGHT} strokeWidth="2.6" strokeLinejoin="round" />
       <path d={d} transform={top} fill={NIGHT} stroke={NIGHT} strokeWidth="2.6" strokeLinejoin="round" />

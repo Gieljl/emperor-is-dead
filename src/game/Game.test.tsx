@@ -118,7 +118,7 @@ describe("the game on screen", () => {
     click($(".edge-near"));
     click($(`[data-piece^="${region}:"].piece-choice`));
     expect($(".board")!.dataset.near).toBeUndefined();
-    expect(all(".ring-chosen")).toHaveLength(1);
+    expect(all(".piece-taken")).toHaveLength(1);
     close();
   });
 
@@ -134,13 +134,13 @@ describe("the game on screen", () => {
     const ids = alike.map((p) => p.dataset.id!);
     const id = ids.at(-1)!;
     click(alike.at(-1));
-    expect(all(".ring-chosen")).toHaveLength(1);
-    expect($(`[data-id="${id}"] .ring-chosen`)).not.toBeNull();
+    expect(all(".piece-taken")).toHaveLength(1);
+    expect($(`[data-id="${id}"] .piece-taken`)).not.toBeNull();
     // Back, and the first of them: now that one, and it is the one that goes when the swap is made.
     click($("[data-back]"));
     click($(`[data-id="${ids[0]}"]`));
-    expect($(`[data-id="${id}"] .ring-chosen`)).toBeNull();
-    expect($(`[data-id="${ids[0]}"] .ring-chosen`)).not.toBeNull();
+    expect($(`[data-id="${id}"] .piece-taken`)).toBeNull();
+    expect($(`[data-id="${ids[0]}"] .piece-taken`)).not.toBeNull();
     click(all(".piece-choice").find((p) => p.dataset.piece!.split(":")[1] !== kind.split(":")[1]));
     expect($(`[data-id="${ids[0]}"]`)).toBeNull();
     expect(ids.slice(1).every((x) => $(`[data-id="${x}"]`)!.dataset.piece === kind)).toBe(true);
@@ -205,8 +205,8 @@ describe("the game on screen", () => {
     expect(court()).not.toBe(before);
     // Its number in the court rolls on from the old one, when the follower is there.
     expect(all('[data-court="0"] [data-rolls]')).toHaveLength(1);
-    const rolling = $('[data-court="0"] .court-rolling')!;
-    expect(Number(rolling.textContent)).toBe(Number(rolling.dataset.was) + 1);
+    const rolling = $('[data-court="0"] [data-rolls]')!;
+    expect(Number(rolling.querySelector(".court-in")!.textContent)).toBe(Number(rolling.dataset.was) + 1);
     expect(stored().moves).toHaveLength(1);
     // The card lies on the player's pile, face up for everyone, with the number of cards played.
     expect(all("[data-pile]").map((p) => [p.dataset.pile, p.dataset.last])).toEqual(expect.arrayContaining([["1", "assemble"], ["0", undefined]]));

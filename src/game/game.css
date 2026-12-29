@@ -215,29 +215,23 @@ button, input { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .piece, .round, .court, .zoom-glide, .piece-body { transition: none; }
   .edge-dash, .round-open, .edge-shade, .piece-up { animation: none; }
-  .piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-summon-held, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-roll, .court-rolling { animation-duration: 1ms; animation-delay: 0s; }
+  .piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-summon-held, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-rolls, .court-old, .court-in { animation-duration: 1ms; animation-delay: 0s; }
 }
 /* The same where the player turned animations off in Settings. */
 [data-still] :is(.piece, .round, .court, .zoom-glide, .piece-body) { transition: none; }
 [data-still] :is(.edge-dash, .round-open, .edge-shade, .piece-up) { animation: none; }
-[data-still] :is(.piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-summon-held, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-roll, .court-rolling) { animation-duration: 1ms; animation-delay: 0s; }
+[data-still] :is(.piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-summon-held, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-rolls, .court-old, .court-in) { animation-duration: 1ms; animation-delay: 0s; }
 /* A follower or disc that cannot be chosen lets a tap through to its region. */
 .piece:not(.piece-choice), .disc { pointer-events: none; }
 .piece-choice { cursor: pointer; }
-/* A follower that can be chosen hangs over the board and sways a little, each at its own moment, and the others are dark. The chosen one is higher and still, over a solid ring. */
+/* A follower that can be chosen hangs over the board and sways a little, each at its own moment, and the others are dark. The chosen one is higher and still, with a pale edge in its own shape: a solid line is chosen. */
 .piece-body { transition: transform var(--slide) ease; }
 .piece-up { transform: translateY(-17px); animation: sway var(--sway) ease-in-out infinite alternate; }
 .piece-taken { transform: translateY(-26px) scale(1.25); }
+.piece-edge { fill: var(--pale); stroke: var(--pale); stroke-width: 9px; }
 @keyframes sway { from { transform: translateY(-15px) rotate(-5deg); } to { transform: translateY(-20px) rotate(5deg); } }
 .piece-shade { fill: var(--shade); }
-/* Three proposals for the follower that is chosen (trial/Proposals.tsx): a light round it, a pale edge in its own shape, or a light spot under it. */
-[data-held-look="glow"] .ring-chosen, [data-held-look="edge"] .ring-chosen { display: none; }
-[data-held-look="glow"] .piece-taken { filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 8px var(--glow)) drop-shadow(0 0 18px var(--glow)); }
-[data-held-look="edge"] .piece-taken { filter: drop-shadow(3px 0 0 var(--pale)) drop-shadow(-3px 0 0 var(--pale)) drop-shadow(0 3px 0 var(--pale)) drop-shadow(0 -3px 0 var(--pale)); }
-[data-held-look="spot"] .ring-chosen { fill: var(--pale); stroke: none; transform-box: fill-box; transform-origin: center; transform: scale(1.5); }
-[data-held-look="spot"] .piece-taken { transform: translateY(-30px) scale(1.45); }
 .piece-rest { filter: brightness(0.5); }
-.ring-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--sand); stroke-width: 5px; }
 .board [role="button"]:focus-visible { outline: 4px solid var(--pale); }
 
 /* The courts. */
@@ -265,12 +259,15 @@ button, input { font: inherit; color: inherit; }
 .court { transition: opacity var(--slide); }
 .court-passed { opacity: 0.5; }
 /* A follower that arrives: its number shows it. */
-/* The old number stands until the follower is there (--after), then leaves upwards while the new one comes from below, and the new one swells once. */
-.court-roll { display: inline-block; overflow: hidden; height: 1.4em; line-height: 1.4; vertical-align: bottom; animation: court-new var(--slide) calc(var(--after, var(--summon)) + var(--slide)) ease backwards; }
-.court-rolling { position: relative; display: block; animation: court-roll var(--slide) var(--after, var(--summon)) ease backwards; }
-.court-rolling::before { content: attr(data-was); position: absolute; left: 0; bottom: 100%; }
-@keyframes court-roll { from { transform: translateY(100%); } }
-@keyframes court-new { 50% { transform: scale(1.6); color: var(--sand); } }
+/* The old number stands until the follower is there (--after). Then, in one movement, it goes up and fades while the new one comes from below, and the number swells a little on the way. Both stand in one place, so the court does not shift. */
+.court-roll { display: inline-grid; }
+.court-roll > * { grid-area: 1 / 1; }
+.court-rolls { --roll: calc(var(--slide) * 2); will-change: transform; animation: court-new var(--roll) var(--after, var(--summon)) ease-in-out backwards; }
+.court-old { will-change: transform, opacity; animation: court-out var(--roll) var(--after, var(--summon)) cubic-bezier(0.4, 0, 0.2, 1) both; }
+.court-in { will-change: transform, opacity; animation: court-in var(--roll) var(--after, var(--summon)) cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+@keyframes court-out { to { transform: translateY(-80%); opacity: 0; } }
+@keyframes court-in { from { transform: translateY(80%); opacity: 0; } }
+@keyframes court-new { 50% { transform: scale(1.3); color: var(--sand); } }
 .court-name { max-width: 10rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .court small { color: var(--pale-dim); font-size: var(--text-xs); }
 .court-row { display: flex; gap: var(--gap-3); align-items: center; white-space: nowrap; }

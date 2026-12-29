@@ -12,7 +12,6 @@
   /* The shadow of what has come up off the board. */
   --shade: rgba(8, 12, 16, 0.55);
   /* The light round a follower that is chosen. */
-  --glow: #ffffff;
   --card: #f3e3bd;
   --card-ink: #17212b;
   --card-dim: #5b5648;

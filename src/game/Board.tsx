@@ -288,12 +288,11 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
             <g className={!p.from ? undefined : p.slid ? "piece-slide" : "piece-arrive"} style={p.from ? ({ "--dx": p.from[0] - p.x, "--dy": p.from[1] - p.y, ...(p.slid ? undefined : away) } as React.CSSProperties) : undefined}>
               {/* Room for a finger round the piece. */}
               <circle r={STEP / 2} fill="transparent" />
-              {taken && <circle r={STEP / 2 + 1} cy="3" className="ring-chosen" />}
               {/* A follower that can be chosen has come up off the board: its shadow stays behind. */}
               {(open || taken) && <ellipse rx="18" ry="12" cx="9" cy="16" className="piece-shade" />}
               <g className={taken ? "piece-body piece-taken" : open ? "piece-body piece-up" : "piece-body"} style={open ? { animationDelay: `${-((i * 370) % 2600)}ms` } : undefined}>
                 <g transform={`rotate(${p.turn})`}>
-                  <Block theme={theme} faction={p.faction} />
+                  <Block theme={theme} faction={p.faction} edge={taken} />
                 </g>
               </g>
               <title>{name}</title>

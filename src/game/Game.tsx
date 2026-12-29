@@ -826,7 +826,7 @@ function Courts({ theme, state, cards, names, seats, turn, you, deadline, left, 
     held.current = Object.fromEntries(state.players.flatMap((p, i) => FACTIONS.map((f) => [`${i}:${f}`, p.court[f]])));
   });
   return (
-    <ul className="courts" aria-label="The courts" style={after === undefined ? undefined : ({ "--after": `${after}ms` } as React.CSSProperties)}>
+    <ul className="courts" aria-label="The courts">
       {seats.map((i) => [i, state.players[i]] as const).map(([i, p]) => (
         <li key={i} className={`court${i === turn ? " court-turn" : ""}${passed(i) ? " court-passed" : ""}`} data-court={i} data-passed={passed(i) ? "" : undefined}>
           <span className="court-name">
@@ -841,7 +841,7 @@ function Courts({ theme, state, cards, names, seats, turn, you, deadline, left, 
           <span className="court-row">
             {FACTIONS.map((f) => (
               <span key={f} className="court-n" aria-label={`${p.court[f]} ${theme.factions[f].name}`} data-court-n={f}>
-                <PieceIcon theme={theme} faction={f} /> <Arrived key={p.court[f]} n={p.court[f]} was={was[`${i}:${f}`]} />
+                <PieceIcon theme={theme} faction={f} /> <Arrived key={p.court[f]} n={p.court[f]} was={was[`${i}:${f}`]} after={after} />
               </span>
             ))}
           </span>
@@ -853,16 +853,20 @@ function Courts({ theme, state, cards, names, seats, turn, you, deadline, left, 
 
 /**
  * A number of followers in a court. One that has just changed keeps the old number until the follower is there,
- * and then rolls on to the new one: the old number leaves upwards and the new one comes from below.
+ * and then rolls on to the new one in one movement: the old number leaves upwards and the new one comes from below.
  */
-function Arrived({ n, was }: { n: number; was: number | undefined }) {
+function Arrived({ n, was, after }: { n: number; was: number | undefined; after?: number }) {
+  // Both as they were when the number changed: the next move has another time on its way, and a wait
+  // that changed would start the roll again from the old number.
   const [old] = React.useState(was);
-  if (old === undefined || old === n) return <span>{n}</span>;
+  const [wait] = React.useState(after);
+  if (old === undefined || old === n) return <span className="court-roll">{n}</span>;
   return (
-    <span className="court-roll" data-rolls>
-      <span className="court-rolling" data-was={old}>
-        {n}
+    <span className="court-roll court-rolls" data-rolls data-was={old} style={wait === undefined ? undefined : ({ "--after": `${wait}ms` } as React.CSSProperties)}>
+      <span className="court-old" aria-hidden="true">
+        {old}
       </span>
+      <span className="court-in">{n}</span>
     </span>
   );
 }
