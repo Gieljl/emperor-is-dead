@@ -142,8 +142,17 @@ export function Timeline({ theme, names, story, at, onGo }: Props) {
             <i key={i} className="tl-row" style={{ "--row": i + 1 } as React.CSSProperties} />
           ))}
           {moves.map((m) => (
-            <i key={m.step} className={m.play ? "tl-mark tl-card" : "tl-mark tl-pass"} style={{ left: x(m.step + 0.5), "--row": m.seat } as React.CSSProperties} />
+            <i key={m.step} className={m.play ? "tl-mark tl-card" : m.summon ? "tl-mark" : "tl-mark tl-pass"} style={{ left: x(m.step + 0.5), "--row": m.seat } as React.CSSProperties} />
           ))}
+          {/* The follower taken to the court after a card is a step of its own: its piece. */}
+          {moves.map(
+            (m) =>
+              m.summon && (
+                <i key={m.step} className="tl-mark tl-got" style={{ left: x(m.step + 0.5), "--row": m.seat } as React.CSSProperties}>
+                  <PieceIcon theme={theme} faction={m.summon.faction} size={9} />
+                </i>
+              ),
+          )}
           {at > 0 && <i className="tl-here" style={{ left: x(at + 0.5) }} data-here {...dragging} />}
           <div
             className="tl-bar"
@@ -175,6 +184,8 @@ export function Timeline({ theme, names, story, at, onGo }: Props) {
 
 /** A move as the log tells it: the card that was played, who played it, and what it did. */
 function Move({ theme, names, move, brief }: { theme: Theme; names: string[]; move: Told; brief?: boolean }) {
+  // A step that is only the follower taken to the court.
+  if (!move.play && move.summon) return <Summoned theme={theme} names={names} move={move} />;
   return (
     <>
       <span className={move.play ? "told-card" : "told-card told-none"}>{move.play && <Picture theme={theme} card={move.play.card} />}</span>
@@ -184,14 +195,25 @@ function Move({ theme, names, move, brief }: { theme: Theme; names: string[]; mo
           {!move.play && " passes"}
         </span>
         {move.play && <span>{theme.cards[move.play.card].name}</span>}
-        {!brief && move.play && <Did theme={theme} effect={move.play.effect} summon={move.summon} />}
+        {!brief && move.play && <Did theme={theme} effect={move.play.effect} />}
       </span>
-      {move.summon && (
-        <span className="told-got">
-          <PieceIcon theme={theme} faction={move.summon.faction} size={22} />
-          <span className="sr">summons the {theme.factions[move.summon.faction].name} follower</span>
+    </>
+  );
+}
+
+/** The follower a player took to the court after a card: a move of its own in the log, with the piece where a card has its picture. */
+function Summoned({ theme, names, move }: { theme: Theme; names: string[]; move: Told }) {
+  return (
+    <>
+      <span className="told-card told-piece">
+        <PieceIcon theme={theme} faction={move.summon!.faction} size={22} />
+      </span>
+      <span className="told-what">
+        <span>
+          <b>{names[move.seat]}</b> summons
         </span>
-      )}
+        <Did theme={theme} summon={move.summon} />
+      </span>
     </>
   );
 }
