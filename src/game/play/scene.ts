@@ -75,7 +75,7 @@ const MOST = 8;
  * that was decided go to `supply()`. Of pieces that are alike, those of `first` leave
  * before the others, the first of them first: the pieces a player tapped.
  */
-export function moved(scene: Scene, state: GameState, hand: (faction: Faction, nth: number) => At, court: () => At, supply?: () => At, first: number[] = []): Scene {
+export function moved(scene: Scene, state: GameState, hand: (faction: Faction, nth: number) => At, court: (faction: Faction) => At, supply?: () => At, first: number[] = []): Scene {
   let changes = 0;
   for (const r of REGIONS) for (const f of FACTIONS) changes += Math.abs(wanted(state, r, f) - wanted(scene.state, r, f));
   // A power struggle clears a region: that is a few pieces more, and still a move.
@@ -117,7 +117,7 @@ export function moved(scene: Scene, state: GameState, hand: (faction: Faction, n
   }
   const gone = left.map((p): Gone => {
     const kind = cleared.includes(p.region) ? "supply" : "court";
-    return { id: p.id, faction: p.faction, x: p.x, y: p.y, kind, to: kind === "court" ? court() : supply?.() };
+    return { id: p.id, faction: p.faction, x: p.x, y: p.y, kind, to: kind === "court" ? court(p.faction) : supply?.() };
   });
   return { state, pieces, gone, cleared, next };
 }

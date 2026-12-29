@@ -4,6 +4,7 @@
 //   yarn shots --at start,middle,end             other moments (trial/main.tsx lists them)
 //   yarn shots --screen phone,landscape          only these screens
 //   yarn shots --tap '[data-card]' --tap '.edge-choice'   with something tapped first
+//   yarn shots --tap '.piece-choice' --after 250  the picture this long after the last tap: something on its way
 //   yarn shots --level hard --seed 3             another game
 //   yarn shots --proposals look:bold             one proposal of several (trial/Proposals.tsx)
 //   yarn shots --name swap                       a name behind the pictures' own, to keep several
@@ -54,8 +55,8 @@ try {
         const box = await (region ? page.locator(`[data-name="${region}"]`) : page.locator(tap).first()).boundingBox();
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       }
-      // Until what moves has come to rest.
-      await page.waitForTimeout(900);
+      // Until what moves has come to rest, or with --after while it is on its way.
+      await page.waitForTimeout(Number(all("after")[0] ?? 900));
       const file = `shots/${at}-${name}${all("name")[0] ? `-${all("name")[0]}` : ""}.png`;
       await page.screenshot({ path: file });
       console.log(file);

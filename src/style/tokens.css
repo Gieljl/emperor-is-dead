@@ -11,6 +11,7 @@
   --danger: #d0604f;
   /* The shadow of what has come up off the board. */
   --shade: rgba(8, 12, 16, 0.55);
+  /* The light round a follower that is chosen. */
   --card: #f3e3bd;
   --card-ink: #17212b;
   --card-dim: #5b5648;
@@ -83,6 +84,7 @@
   --guide-w: 26rem;
   /* The slow beat of that outline. */
   --beat: 1.6s;
+  --layer-flight: 15;
   --layer-popup: 20;
   --layer-notice: 30;
   /* The strip that tells an iPhone the colour behind its clock: over everything, and it paints nothing. */

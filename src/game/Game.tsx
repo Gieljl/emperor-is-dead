@@ -1,6 +1,6 @@
 import * as React from "react";
 import { chooseMove } from "./ai/ai";
-import { BOARD_ASPECT, Board } from "./Board";
+import { BOARD_ASPECT, Board, tempo } from "./Board";
 import { isStandalone } from "./device";
 import { CardFace, From, Pile, RisenCard, Tray } from "./Cards";
 import { CardId, FACTIONS, Faction } from "./engine/data";
@@ -173,6 +173,8 @@ export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | 
 /** A follower from the supply is put into a region: on the map that is a tap on the region. */
 const onMap = (p: Pick): Pick => (p.k === "put" ? { k: "region", region: p.region } : p);
 
+/** The times of a follower's flight, as in tokens.css (--flight, --summon). */
+const [FLIGHT, SUMMON] = [650, 1100];
 /** How long the computer waits before it moves, so that its move can be followed. */
 export const pace = { think: 900, settle: 1100 };
 
@@ -330,7 +332,16 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   const after = effect ? afterEffect(live, effect) : null;
   const summons = after ? summonsOf(after) : [];
   const move: Move | null = sel && effect && (sel.summon || !summons.length) ? { t: "play", seat, card: sel.card, effect, summon: sel.summon } : null;
-    const shown: GameState = looking ? told[back] : move ? applyMove(live, move) : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
+  // The card in hand shows on the map what it does. The follower chosen for the court stays in its region,
+  // held up, until the move is confirmed: only then is it seen going to the court.
+  const shown: GameState = looking ? told[back] : (after ?? (sel ? previewOf(live, sel.card, sel.picks) : live));
+
+  // How long the follower of the last move is on its way to a court. One this player chose hung over the board and
+  // goes at once; another move shows its card first, and its follower comes up before it goes.
+  const lastMove = saved.moves.at(-1);
+  const own = !online && !!lastMove && !saved.computers?.[lastMove.seat];
+  const carded = lastMove?.t === "play" && lastMove.effect.t !== "none";
+  const onWay = still() ? 0 : own ? FLIGHT * 0.85 : (carded ? tempo.card : 0) + SUMMON * 0.9;
 
   /** A region was decided: the map shows it first, unless the player wants no movement. */
   const showStruggle = () => {
@@ -471,7 +482,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   );
   /** The hand makes way for the guide's card, unless the step is about the hand. */
   const handAway = !!sel || (!!words && words.at === "card");
-  const chosen: Pick[] = sel && !effect ? sel.picks.map(onMap) : [];
+  const chosen: Pick[] = !sel || looking ? [] : !effect ? sel.picks.map(onMap) : sel.summon ? [{ k: "piece", ...sel.summon }] : [];
   const struggle = live.events.find((e) => e.t === "struggle");
   /** The map is showing a power struggle: nothing is asked until it has. */
   const settling = popup === "settle";
@@ -512,7 +523,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
           <Sign name="menu" />
         </button>
         {/* The others sit across the table: their courts are above the map, and their pieces come from there. */}
-        <Courts theme={theme} state={shown} cards={looking ? shown : live} names={names} seats={names.map((_, i) => i).filter((i) => i !== me)} turn={over ? -1 : seat} deadline={online?.deadline} left={online?.left} />
+        <Courts after={onWay} theme={theme} state={shown} cards={looking ? shown : live} names={names} seats={names.map((_, i) => i).filter((i) => i !== me)} turn={over ? -1 : seat} deadline={online?.deadline} left={online?.left} />
       </header>
 
       {looking && (
@@ -683,7 +694,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
 
       <section className="side">
         <div className="mine">
-          <Courts theme={theme} state={shown} cards={looking ? shown : live} names={names} seats={[me]} turn={over ? -1 : seat} you={online?.seat} deadline={online?.deadline} left={online?.left} />
+          <Courts after={onWay} theme={theme} state={shown} cards={looking ? shown : live} names={names} seats={[me]} turn={over ? -1 : seat} you={online?.seat} deadline={online?.deadline} left={online?.left} />
         </div>
       </section>
       {looking && view.log && <Log theme={theme} names={names} story={story} at={back} onGo={setBack} last={live} />}
@@ -803,13 +814,17 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
 }
 
 /** Each player's court: followers per faction, complete sets, and cards left. A card is played once it is confirmed: `cards` is the game without the move that is still being chosen. */
-function Courts({ theme, state, cards, names, seats, turn, you, deadline, left }: { theme: Theme; state: GameState; cards: GameState; names: string[]; seats: number[]; turn: number; you?: Seat; deadline?: number | null; left?: MatchView["left"] }) {
+function Courts({ theme, state, cards, names, seats, turn, you, deadline, left, after }: { theme: Theme; state: GameState; cards: GameState; names: string[]; seats: number[]; turn: number; you?: Seat; deadline?: number | null; left?: MatchView["left"]; /** How long a follower is on its way to a court, in ms: its number changes when it is there. */ after?: number }) {
   const teams = teamsOf(state);
   // Who passed since the last card: the seats before the one to move.
   const n = state.players.length;
   const passed = (i: number) => !state.result && Array.from({ length: state.passes }, (_, k) => (((state.turn - 1 - k) % n) + n) % n).includes(i);
-  const begun = React.useRef(false);
-  React.useEffect(() => void (begun.current = true), []);
+  // What each court held before: a number that changes rolls on from it.
+  const held = React.useRef<Record<string, number>>({});
+  const was = held.current;
+  React.useEffect(() => {
+    held.current = Object.fromEntries(state.players.flatMap((p, i) => FACTIONS.map((f) => [`${i}:${f}`, p.court[f]])));
+  });
   return (
     <ul className="courts" aria-label="The courts">
       {seats.map((i) => [i, state.players[i]] as const).map(([i, p]) => (
@@ -825,8 +840,8 @@ function Courts({ theme, state, cards, names, seats, turn, you, deadline, left }
           <Pile theme={theme} played={cards.players[i].played} hand={cards.players[i].hand.length} />
           <span className="court-row">
             {FACTIONS.map((f) => (
-              <span key={f} className="court-n" aria-label={`${p.court[f]} ${theme.factions[f].name}`}>
-                <PieceIcon theme={theme} faction={f} /> <Arrived key={p.court[f]} n={p.court[f]} moving={begun.current} />
+              <span key={f} className="court-n" aria-label={`${p.court[f]} ${theme.factions[f].name}`} data-court-n={f}>
+                <PieceIcon theme={theme} faction={f} /> <Arrived key={p.court[f]} n={p.court[f]} was={was[`${i}:${f}`]} after={after} />
               </span>
             ))}
           </span>
@@ -836,10 +851,24 @@ function Courts({ theme, state, cards, names, seats, turn, you, deadline, left }
   );
 }
 
-/** A number of followers in a court. One that has just changed shows it when the follower arrives. */
-function Arrived({ n, moving }: { n: number; moving: boolean }) {
-  const [fresh] = React.useState(moving);
-  return <span className={fresh ? "court-new" : undefined}>{n}</span>;
+/**
+ * A number of followers in a court. One that has just changed keeps the old number until the follower is there,
+ * and then rolls on to the new one in one movement: the old number leaves upwards and the new one comes from below.
+ */
+function Arrived({ n, was, after }: { n: number; was: number | undefined; after?: number }) {
+  // Both as they were when the number changed: the next move has another time on its way, and a wait
+  // that changed would start the roll again from the old number.
+  const [old] = React.useState(was);
+  const [wait] = React.useState(after);
+  if (old === undefined || old === n) return <span className="court-roll">{n}</span>;
+  return (
+    <span className="court-roll court-rolls" data-rolls data-was={old} style={wait === undefined ? undefined : ({ "--after": `${wait}ms` } as React.CSSProperties)}>
+      <span className="court-old" aria-hidden="true">
+        {old}
+      </span>
+      <span className="court-in">{n}</span>
+    </span>
+  );
 }
 
 /** The end takes the place of the hand, so the map stays in view. */
