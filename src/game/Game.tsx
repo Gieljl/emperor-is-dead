@@ -499,7 +499,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   return (
     <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={looking && view.log ? "" : undefined} data-card-up={sel && !looking ? "" : undefined} data-lesson={lesson?.lesson.id}>
       <header className="bar">
-        <button className="btn btn-icon" onClick={() => setPopup("menu")} aria-label={online?.unread ? "Menu, new in the chat" : "Menu"} data-menu data-unread={online?.unread ? "" : undefined}>
+        <button className="btn btn-icon" onClick={() => setPopup("menu")} aria-label="Menu" data-menu>
           <Sign name="menu" />
         </button>
         {/* The others sit across the table: their courts are above the map, and their pieces come from there. */}
@@ -551,10 +551,19 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
               </button>
             </>
           ) : (
-            <button className="btn tool" onClick={lookBack} disabled={states.length < 2} title="History: look back at every move" data-history>
-              <Sign name="history" />
-              <span>History</span>
-            </button>
+            <>
+              <button className="btn tool" onClick={lookBack} disabled={states.length < 2} title="History: look back at every move" data-history>
+                <Sign name="history" />
+                <span>History</span>
+              </button>
+              {/* Online: the chat of the table, with a mark while something in it was not read. */}
+              {online && (
+                <button className="btn tool" onClick={online.chat} aria-label={online.unread ? "Chat, something new" : "Chat"} data-chat data-unread={online.unread ? "" : undefined}>
+                  <Sign name="chat" />
+                  <span>Chat</span>
+                </button>
+              )}
+            </>
           )}
         </div>
         {!sel && !looking && last.length > 0 && !over && read !== saved.moves.length && (
@@ -714,11 +723,6 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
             {lesson && (
               <button className="btn btn-sign" onClick={() => toStep(0)} disabled={lesson.index === 0} data-lesson-again>
                 <Sign name="undo" /> Start this lesson again
-              </button>
-            )}
-            {online && (
-              <button className="btn btn-sign" onClick={() => (setPopup(null), online.chat())} data-chat data-unread={online.unread ? "" : undefined}>
-                <Sign name="chat" /> Chat{online.unread && <small> new</small>}
               </button>
             )}
             {online && !over && !gaveUp && (

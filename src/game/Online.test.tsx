@@ -528,10 +528,9 @@ describe("online for more than a link and two", () => {
 
   it("has a chat for the table, and marks what was not read", async () => {
     const { close, id } = await hostAndJoin();
-    expect($("[data-menu]")!.hasAttribute("data-unread")).toBe(false);
+    expect($("[data-chat]")!.hasAttribute("data-unread")).toBe(false);
     await friend(id, (m, s) => say(m, s, "Good luck", Date.now()));
-    expect($("[data-menu]")!.hasAttribute("data-unread")).toBe(true);
-    await click($("[data-menu]"));
+    expect($("[data-chat]")!.hasAttribute("data-unread")).toBe(true);
     await click($("[data-chat]"));
     expect($("[data-chat-lines]")!.textContent).toContain("Sanne Good luck");
     type($("[data-chat-text]"), "You too");
@@ -539,7 +538,7 @@ describe("online for more than a link and two", () => {
     expect(matches.get(id)!.chat!.map((c) => c.text)).toEqual(["Good luck", "You too"]);
     expect($("[data-chat-lines]")!.textContent).toContain("You You too");
     await click($("[aria-label=Close]"));
-    expect($("[data-menu]")!.hasAttribute("data-unread")).toBe(false);
+    expect($("[data-chat]")!.hasAttribute("data-unread")).toBe(false);
     expect(games()[0].chatSeen).toBe(games()[0].chat);
     close();
   });

@@ -113,6 +113,13 @@ export interface PushMessage {
  * exists (the browser unsubscribed), so the caller can forget it.
  */
 export async function sendPush(vapid: Vapid, sub: PushSub, msg: PushMessage, ttl = 24 * 3600): Promise<"ok" | "gone" | "failed"> {
+  const status = await pushStatus(vapid, sub, msg, ttl);
+  if (status === 404 || status === 410) return "gone";
+  return status >= 200 && status < 300 ? "ok" : "failed";
+}
+
+/** Send one notification and give the answer of the browser's notification service: 201 is taken, anything else says why not. */
+export async function pushStatus(vapid: Vapid, sub: PushSub, msg: PushMessage, ttl = 24 * 3600): Promise<number> {
   const body = await encryptPayload(sub, enc.encode(JSON.stringify(msg)));
   const jwt = await vapidJwt(vapid, sub.endpoint);
   const res = await fetch(sub.endpoint, {
@@ -128,6 +135,5 @@ export async function sendPush(vapid: Vapid, sub: PushSub, msg: PushMessage, ttl
     },
     body: body as BodyInit,
   });
-  if (res.status === 404 || res.status === 410) return "gone";
-  return res.ok ? "ok" : "failed";
+  return res.status;
 }

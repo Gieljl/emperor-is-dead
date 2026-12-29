@@ -505,6 +505,16 @@ export async function disablePush(): Promise<void> {
   await sub.unsubscribe().catch(() => undefined);
 }
 
+/**
+ * Send this device a notification now. Gives the answer of the phone's or browser's own
+ * notification service: 201 is taken, 0 is a server without keys, anything else says it was refused.
+ */
+export async function testPush(): Promise<number> {
+  const sub = await subscription(false);
+  if (!sub) throw new OnlineError("This device is not known for notifications any more: turn them off and on again.");
+  return (await api<{ status: number }>("/push-test", { body: { subscription: sub } })).status;
+}
+
 /** A new game on a device with notifications on gets them too. */
 async function reusePush(entry: OnlineEntry): Promise<void> {
   try {

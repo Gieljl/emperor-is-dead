@@ -32,6 +32,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Move, Seat } from "../../src/game/engine/engine";
 import {
+  testable,
   Clock,
   Match,
   MatchError,
@@ -65,7 +66,7 @@ import {
   warningNotice,
 } from "./match";
 import { ONLINE_FOR, OpenGame, Posting, board, outdated, postingOf, roomFor } from "./waitingRoom";
-import { PushMessage, Vapid, sendPush } from "./webpush";
+import { PushMessage, Vapid, pushStatus, sendPush } from "./webpush";
 
 export interface Env {
   GAMES: DurableObjectNamespace<GameRoom>;
@@ -157,6 +158,14 @@ export default {
     const parts = url.pathname.split("/").filter(Boolean);
     try {
       if (parts.length === 1 && parts[0] === "vapid" && req.method === "GET") return cors(req, env, json({ publicKey: env.VAPID_PUBLIC_KEY || null }));
+      // A test notification to the device that asks for it: the answer of its notification service tells what is wrong, if anything.
+      if (parts.length === 1 && parts[0] === "push-test" && req.method === "POST") {
+        if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return cors(req, env, json({ status: 0 }));
+        const { subscription } = await body<{ subscription: unknown }>(req);
+        const vapid = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT || env.PLAY_URL || "https://example.com/" };
+        const status = await pushStatus(vapid, testable(subscription), { title: "Notifications work", body: "This device tells you when it is your turn.", url: env.PLAY_URL || "/", tag: "test" }, 60);
+        return cors(req, env, json({ status }));
+      }
       if (parts.length === 1 && parts[0] === "waiting" && req.method === "GET") return cors(req, env, json({ games: await waitingOf(env).list() }));
       if (parts[0] !== "games") return cors(req, env, json({ error: "Not found." }, 404));
       if (parts.length === 2 && parts[1] === "status" && req.method === "POST") return cors(req, env, json({ games: await statuses(req, env) }));

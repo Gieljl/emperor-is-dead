@@ -1,7 +1,7 @@
 import * as React from "react";
 import { isStandalone } from "./device";
 import { Modal } from "./Modal";
-import { PushState, disablePush, enablePush, onlineAvailable, playerName, pushState, storePlayerName } from "./online";
+import { PushState, disablePush, enablePush, onlineAvailable, playerName, pushState, storePlayerName, testPush } from "./online";
 import { Sign, SignName } from "./pieces";
 import { loadSettings, storeSettings } from "./settings";
 
@@ -35,6 +35,15 @@ function Notify() {
     setError(null);
     (on ? enablePush() : disablePush()).catch((e) => setError(e instanceof Error ? e.message : "Something went wrong.")).finally(() => (setState(pushState()), setBusy(false)));
   };
+  // A test tells whether a notification reaches this device at all, and if not, who refused it.
+  const test = () => {
+    setBusy(true);
+    setError(null);
+    testPush()
+      .then((status) => setError(status >= 200 && status < 300 ? "Sent: it shows within a few seconds, also with the game closed." : status ? `This device's notification service refused it (${status}).` : "Notifications are not set up on the server yet."))
+      .catch((e) => setError(e instanceof Error ? e.message : "Something went wrong."))
+      .finally(() => setBusy(false));
+  };
   const can = state === "on" || state === "off";
   return (
     <div data-notify={state}>
@@ -47,6 +56,11 @@ function Notify() {
               </button>
             ))}
           </div>
+        )}
+        {state === "on" && (
+          <button className="btn" disabled={busy} onClick={test} data-notify-test>
+            Test
+          </button>
         )}
       </Setting>
     </div>

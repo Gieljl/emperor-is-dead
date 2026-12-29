@@ -1,5 +1,5 @@
 import { effectsOf, summonsOf, afterEffect, Move } from "../../src/game/engine/engine";
-import { CHAT_BURST, CHAT_KEEP, CHAT_MAX, CLOCK_MS, FINISHED_TTL, INVITE_TTL, Match, MatchError, PUSH_MAX, WARN_BEFORE, addPush, chatNotice, createMatch, dropPush, dueWarning, expired, invitePreview, joinMatch, nextAlarm, notice, openSeat, play, rematchOptions, resign, say, seatOf, setStanding, stateOf, statusOf, summaryOf, takeSeat, timeouts, viewOf, warningNotice } from "./match";
+import { CHAT_BURST, CHAT_KEEP, CHAT_MAX, CLOCK_MS, FINISHED_TTL, INVITE_TTL, Match, MatchError, PUSH_MAX, WARN_BEFORE, addPush, chatNotice, createMatch, dropPush, dueWarning, expired, invitePreview, joinMatch, nextAlarm, notice, openSeat, play, rematchOptions, resign, say, seatOf, setStanding, stateOf, statusOf, summaryOf, takeSeat, testable, timeouts, viewOf, warningNotice } from "./match";
 
 const T0 = 1_000_000;
 const waiting = (clock: "realtime" | "async" = "realtime", hostSeat = 0, players = 2): Match =>
@@ -370,5 +370,16 @@ describe("notifications", () => {
     const m = started("realtime");
     expect(nextAlarm(m)).toBe(m.deadline);
     expect(dueWarning(m, m.deadline! - 1)).toBeNull();
+  });
+});
+
+describe("a test notification", () => {
+  const keys = { p256dh: "p", auth: "a" };
+  it("goes to a browser's own notification service", () => {
+    for (const endpoint of ["https://web.push.apple.com/QA1", "https://fcm.googleapis.com/fcm/send/x", "https://updates.push.services.mozilla.com/wpush/v2/x", "https://db5p.notify.windows.com/w/?token=x"]) expect(testable({ endpoint, keys })).toEqual({ endpoint, keys });
+  });
+  it("goes nowhere else", () => {
+    for (const endpoint of ["https://example.com/push", "https://push.apple.com.evil.test/x", "https://evilpush.apple.com/x", "http://web.push.apple.com/x"]) expect(() => testable({ endpoint, keys })).toThrow(MatchError);
+    expect(() => testable({ endpoint: "https://web.push.apple.com/x" })).toThrow(MatchError);
   });
 });
