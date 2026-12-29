@@ -419,6 +419,22 @@ export function takeSeat(m: Match, key: string, token: string, now: number): Sea
 
 // ------------------------------------------------------------------ notifications
 
+/** The services that deliver notifications for the browsers: a test is sent to these and nowhere else. */
+const PUSH_HOSTS = /(^|\.)(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+
+/** A subscription this server may send a test to: well formed, and at a browser's own notification service. */
+export function testable(s: unknown): PushSub {
+  if (!validSub(s)) throw new MatchError("That is no subscription for notifications.");
+  let host = "";
+  try {
+    host = new URL(s.endpoint).hostname;
+  } catch {
+    /* no address */
+  }
+  if (!PUSH_HOSTS.test(host)) throw new MatchError("That is no subscription for notifications.");
+  return { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } };
+}
+
 const validSub = (s: unknown): s is PushSub => {
   const sub = s as PushSub | null;
   return !!sub && typeof sub.endpoint === "string" && /^https:\/\//.test(sub.endpoint) && sub.endpoint.length < 1000 && typeof sub.keys?.p256dh === "string" && typeof sub.keys?.auth === "string";

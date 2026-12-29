@@ -18,7 +18,7 @@ export type Chapter = (typeof CHAPTERS)[number]["id"];
 
 /** Every button of the game with a sign, and what it does. */
 const BUTTONS: [SignName, string, string][] = [
-  ["menu", "Menu", "The rulebook, Settings, a move taken back, the chat, and the way back to your games."],
+  ["menu", "Menu", "The rulebook, Settings, a move taken back, and the way back to your games."],
   ["history", "History", "The map shows an earlier moment of the game. The arrows under it go from move to move."],
   ["timeline", "Timeline", "In History: the whole game on one line, a mark for every move and every struggle."],
   ["log", "Log", "In History: every move in words, beside or under the map."],
@@ -33,7 +33,7 @@ const BUTTONS: [SignName, string, string][] = [
   ["device", "This device", "A new game here: against the computer, or with people who take turns."],
   ["online", "Online", "A new game with friends who get a link, or with anyone from the waiting room."],
   ["undo", "Take back", "On this device: back to before your last move."],
-  ["chat", "Chat", "Online: talk with the others at the table."],
+  ["chat", "Chat", "Online, on the map: talk with the others at the table. A dot on it tells of something new."],
   ["handover", "Another device", "Online: a link that moves your seat to another device."],
   ["flag", "Resign", "Online: give up the game. It cannot be undone."],
 ];

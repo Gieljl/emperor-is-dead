@@ -285,6 +285,9 @@ function OnlineGame({ theme, entry, onLeave, onOpen, onRules, onSettings }: { th
   );
 }
 
+/** How long the news of the last move stays over the map, in ms: time to read one sentence. */
+const NEWS_STAYS = 5000;
+
 function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: { theme: Theme; saved: Saved; onChange: (s: Saved | null) => void; onRules: () => void; onSettings: () => void; /** On this device: back to where games start. The game waits there. */ onCamp?: () => void; online?: OnlineSeat }) {
   const states = React.useMemo(() => replay(saved), [saved]);
   const live = states.at(-1)!;
@@ -399,12 +402,20 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   const held = !effect && lying.length ? (tap?.k === "put" ? tap.faction : sel!.held && lying.includes(sel!.held) ? sel!.held : lying[0]) : undefined;
   /** The move whose news was tapped away. */
   const [read, setRead] = React.useState(-1);
+  // The news of the last move goes away by itself: History is where a move is looked at again.
+  React.useEffect(() => {
+    const t = setTimeout(() => setRead(saved.moves.length), NEWS_STAYS);
+    return () => clearTimeout(t);
+  }, [saved.moves.length]);
   /** Where the card lay in the hand, for its way up. */
   const from = React.useRef<From>(null);
   const pass = () => (live.passes === names.length - 1 ? setPopup("pass") : commit({ t: "pass", seat }));
   /** The card on its way back into the hand: it is seen going, and its place in the hand waits for it. */
   const [leaving, setLeaving] = React.useState<{ index: number; card: CardId } | null>(null);
-  const putBack = () => sel && (setLeaving({ index: sel.index, card: sel.card }), setSel(null));
+  // A card that came back is drawn anew: an iPhone otherwise keeps part of the empty place it left over it.
+  const [back1, setBack1] = React.useState(0);
+  const lastBack = React.useRef(-1);
+  const putBack = () => sel && ((lastBack.current = sel.index), setLeaving({ index: sel.index, card: sel.card }), setSel(null));
   const stepBack = () => sel && (sel.summon ? setSel({ ...sel, summon: null, undone: true }) : sel.picks.length ? setSel({ ...sel, picks: sel.picks.slice(0, -1), held: undefined, undone: true }) : putBack());
   // A card that was only taken up goes back with a tap beside it too. A tap that brings a region near to
   // choose a follower in, one in that region (data-held) or one that puts it back (data-away) is not one. Once something is chosen on it, a tap
@@ -488,7 +499,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   return (
     <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={looking && view.log ? "" : undefined} data-card-up={sel && !looking ? "" : undefined} data-lesson={lesson?.lesson.id}>
       <header className="bar">
-        <button className="btn btn-icon" onClick={() => setPopup("menu")} aria-label={online?.unread ? "Menu, new in the chat" : "Menu"} data-menu data-unread={online?.unread ? "" : undefined}>
+        <button className="btn btn-icon" onClick={() => setPopup("menu")} aria-label="Menu" data-menu>
           <Sign name="menu" />
         </button>
         {/* The others sit across the table: their courts are above the map, and their pieces come from there. */}
@@ -540,14 +551,23 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
               </button>
             </>
           ) : (
-            <button className="btn tool" onClick={lookBack} disabled={states.length < 2} title="History: look back at every move" data-history>
-              <Sign name="history" />
-              <span>History</span>
-            </button>
+            <>
+              <button className="btn tool" onClick={lookBack} disabled={states.length < 2} title="History: look back at every move" data-history>
+                <Sign name="history" />
+                <span>History</span>
+              </button>
+              {/* Online: the chat of the table, with a mark while something in it was not read. */}
+              {online && (
+                <button className="btn tool" onClick={online.chat} aria-label={online.unread ? "Chat, something new" : "Chat"} data-chat data-unread={online.unread ? "" : undefined}>
+                  <Sign name="chat" />
+                  <span>Chat</span>
+                </button>
+              )}
+            </>
           )}
         </div>
         {!sel && !looking && last.length > 0 && !over && read !== saved.moves.length && (
-          // What the last move did lies over the head of the map, which keeps its size from turn to turn. A tap puts it away.
+          // What the last move did lies over the head of the map for a moment, which keeps its size from turn to turn. A tap puts it away sooner.
           <button className="news" onClick={() => setRead(saved.moves.length)} data-news>
             <News theme={theme} names={names} events={last} />
           </button>
@@ -595,7 +615,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
             {/* While the computer thinks or a friend online plays, the hand of the person at this side of the table stays in view. */}
             <div className="hand" data-hand={sel ? undefined : ""} data-away={handAway ? "" : undefined} data-n={live.players[computer || !mine ? me : seat].hand.length} aria-busy={online?.busy || undefined} {...(handAway ? { inert: "" } : {})}>
               {live.players[computer || !mine ? me : seat].hand.map((card, i) => (
-                <span key={i} className="hand-place" data-out={up?.index === i ? "" : undefined}>
+                <span key={i === lastBack.current ? `${i}-${back1}` : i} className="hand-place" data-out={up?.index === i ? "" : undefined}>
                   <button
                     className="card"
                     disabled={!!computer || settling || !mine || online?.busy || !mayPlay(card)}
@@ -614,7 +634,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
               ))}
             </div>
             {up && (
-              <RisenCard key={up.index} theme={theme} card={up.card} from={from.current} leaving={!sel} onGone={() => setLeaving(null)}>
+              <RisenCard key={up.index} theme={theme} card={up.card} from={from.current} leaving={!sel} onGone={() => (setLeaving(null), setBack1((n) => n + 1))}>
                 {sel && places && (
                   <Tray
                     theme={theme}
@@ -703,11 +723,6 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
             {lesson && (
               <button className="btn btn-sign" onClick={() => toStep(0)} disabled={lesson.index === 0} data-lesson-again>
                 <Sign name="undo" /> Start this lesson again
-              </button>
-            )}
-            {online && (
-              <button className="btn btn-sign" onClick={() => (setPopup(null), online.chat())} data-chat data-unread={online.unread ? "" : undefined}>
-                <Sign name="chat" /> Chat{online.unread && <small> new</small>}
               </button>
             )}
             {online && !over && !gaveUp && (

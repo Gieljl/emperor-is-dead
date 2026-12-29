@@ -106,7 +106,6 @@ async function act(page, n) {
 
 /** The chat: one says something, another sees the mark, reads it and answers. */
 async function chat(one, other) {
-  await one.locator("[data-menu]").click();
   await one.locator("[data-chat]").click();
   await one.locator("[data-chat-text]").fill("Good luck, and may the spice flow your way");
   await one.locator("[data-chat-send]").click();
@@ -114,11 +113,10 @@ async function chat(one, other) {
   await one.shot("6-chat");
   await one.fits("the chat");
   await one.locator(".popup [aria-label=Close]").click();
-  await other.locator("[data-menu][data-unread]").waitFor();
+  await other.locator("[data-chat][data-unread]").waitFor();
   await other.shot("6-chat-new");
-  // A region decided meanwhile is answered first: its popup lies over the menu.
+  // A region decided meanwhile is answered first: its popup lies over the map.
   if (await other.locator("[data-struggle-ok]").count()) await other.locator("[data-struggle-ok]").click();
-  await other.locator("[data-menu]").click();
   await other.locator("[data-chat]").click();
   await other.locator("[data-chat-lines] li").first().waitFor();
   await other.locator("[data-chat-text]").fill("You too");
@@ -126,7 +124,7 @@ async function chat(one, other) {
   await other.locator("[data-chat-lines] li").nth(1).waitFor();
   await other.fits("the chat");
   await other.locator(".popup [aria-label=Close]").click();
-  if (await other.locator("[data-menu][data-unread]").count()) throw new Error("the chat was read, and is still marked as new");
+  if (await other.locator("[data-chat][data-unread]").count()) throw new Error("the chat was read, and is still marked as new");
 }
 
 /** A player goes on on another device: the link from the menu, opened there. The old device is out of the game. */
