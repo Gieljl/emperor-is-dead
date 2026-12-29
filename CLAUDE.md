@@ -18,8 +18,8 @@
 Lessons from Mordaunted, the owner's other game, where each of these went wrong once. Do not go back on them without asking.
 
 - **Nothing that looks machine-made.** No emoji or characters a phone may draw as one, no glow, glass or gradient for decoration, no row of cards with an icon, a heading and a sentence, no chips or badges for explanations, no filler text. Every part belongs to one board game on a table.
-- **The map gets the room.** Nothing new takes height from it on a phone. While a card is played, the hand makes way for it.
-- **Pieces are things.** A follower is a wooden piece that lies in its region, not a number. What moves is seen moving: from the card to the map, from region to region, to a court.
+- **The map gets the room.** Nothing new takes height from it on a phone. While a card is played, the hand makes way for it. Behind the card taken up the table is dark from edge to edge, so a map that is zoomed in ends on one line.
+- **Pieces are things.** A follower is a wooden piece that lies in its region, not a number. What moves is seen moving: from the card to the map, from region to region, to a court. A follower on its way between the map and the card, a court or the supply is drawn over everything (`.flights` in `Board.tsx`): in the map itself it started out of sight under the card, which the owner saw on 29 December 2026. One taken back goes to the place on the card that it left.
 - **One main button per screen** (`.btn-main`). Red is only for what cannot be undone (`.btn-danger`), and for the faction that has it.
 - **A popup stops the game** (`Modal.tsx`): the title on the left, the cross on the right, no Close button beside it. The end of a game is no popup: it takes the place of the hand, so the map stays in view.
 - **An explanation is one plain sentence** on a line of its own, and none where the name says enough. The rulebook has the rest.

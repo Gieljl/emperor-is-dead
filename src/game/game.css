@@ -181,7 +181,10 @@ button, input { font: inherit; color: inherit; }
 .zoom-glide { transition: transform var(--slow) ease; }
 /* A piece slides to its place, flies in from the hand and out to a court. */
 .piece { transition: transform var(--flight) ease; }
-.piece-arrive { animation: arrive var(--flight) cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+/* What flies between the map and the card, a court or the supply is drawn over everything: see Board.tsx. */
+.flights { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; z-index: var(--layer-flight); pointer-events: none; }
+/* It sets off slowly, so that it is seen leaving the card. */
+.piece-arrive { animation: arrive var(--flight) cubic-bezier(0.45, 0, 0.3, 1) backwards; }
 .piece-leave { animation: leave var(--flight) ease-in forwards; }
 .piece-fade { animation: fade var(--flight) ease-in forwards; }
 @keyframes arrive { from { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.8); } }
@@ -196,8 +199,8 @@ button, input { font: inherit; color: inherit; }
 .piece-summon { animation: summon var(--summon) ease-in-out forwards; }
 /* One that was chosen for the court hung over the board until the move was confirmed: it goes from there. */
 .piece-summon-held { animation: summon-held var(--flight) ease-in forwards; }
-@keyframes summon-held { from { transform: translateY(-26px) scale(1.25); } 85% { opacity: 1; } to { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.2); opacity: 0; } }
-@keyframes summon { 18%, 42% { transform: translateY(-16px) scale(1.35); } 88% { opacity: 1; } to { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(1.2); opacity: 0; } }
+@keyframes summon-held { from { transform: translateY(-26px) scale(1.25); } 92% { opacity: 1; } to { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(0.7); opacity: 0; } }
+@keyframes summon { 18%, 42% { transform: translateY(-16px) scale(1.35); } 92% { opacity: 1; } to { transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)) scale(0.7); opacity: 0; } }
 /* A power struggle: the disc falls on the region, then its pieces go to the supply together. */
 .piece-store { animation: leave var(--flight) var(--slide) ease-in forwards; }
 .disc-drop, .mark-drop { animation: drop var(--slide) ease-out backwards; }
@@ -212,12 +215,12 @@ button, input { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .piece, .round, .court, .zoom-glide, .piece-body { transition: none; }
   .edge-dash, .round-open, .edge-shade, .piece-up { animation: none; }
-  .piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-summon-held, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-new { animation-duration: 1ms; animation-delay: 0s; }
+  .piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-summon-held, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-roll, .court-rolling { animation-duration: 1ms; animation-delay: 0s; }
 }
 /* The same where the player turned animations off in Settings. */
 [data-still] :is(.piece, .round, .court, .zoom-glide, .piece-body) { transition: none; }
 [data-still] :is(.edge-dash, .round-open, .edge-shade, .piece-up) { animation: none; }
-[data-still] :is(.piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-summon-held, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-new) { animation-duration: 1ms; animation-delay: 0s; }
+[data-still] :is(.piece-arrive, .piece-leave, .piece-fade, .piece-slide, .piece-summon, .piece-summon-held, .piece-store, .disc-drop, .mark-drop, .round-over, .round-under, .swap-line, .court-roll, .court-rolling) { animation-duration: 1ms; animation-delay: 0s; }
 /* A follower or disc that cannot be chosen lets a tap through to its region. */
 .piece:not(.piece-choice), .disc { pointer-events: none; }
 .piece-choice { cursor: pointer; }
@@ -227,6 +230,12 @@ button, input { font: inherit; color: inherit; }
 .piece-taken { transform: translateY(-26px) scale(1.25); }
 @keyframes sway { from { transform: translateY(-15px) rotate(-5deg); } to { transform: translateY(-20px) rotate(5deg); } }
 .piece-shade { fill: var(--shade); }
+/* Three proposals for the follower that is chosen (trial/Proposals.tsx): a light round it, a pale edge in its own shape, or a light spot under it. */
+[data-held-look="glow"] .ring-chosen, [data-held-look="edge"] .ring-chosen { display: none; }
+[data-held-look="glow"] .piece-taken { filter: drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 8px var(--glow)) drop-shadow(0 0 18px var(--glow)); }
+[data-held-look="edge"] .piece-taken { filter: drop-shadow(3px 0 0 var(--pale)) drop-shadow(-3px 0 0 var(--pale)) drop-shadow(0 3px 0 var(--pale)) drop-shadow(0 -3px 0 var(--pale)); }
+[data-held-look="spot"] .ring-chosen { fill: var(--pale); stroke: none; transform-box: fill-box; transform-origin: center; transform: scale(1.5); }
+[data-held-look="spot"] .piece-taken { transform: translateY(-30px) scale(1.45); }
 .piece-rest { filter: brightness(0.5); }
 .ring-chosen { fill: rgba(247, 232, 196, 0.3); stroke: var(--sand); stroke-width: 5px; }
 .board [role="button"]:focus-visible { outline: 4px solid var(--pale); }
@@ -249,8 +258,12 @@ button, input { font: inherit; color: inherit; }
 .court { transition: opacity var(--slide); }
 .court-passed { opacity: 0.5; }
 /* A follower that arrives: its number shows it. */
-.court-new { animation: court-new var(--slide) var(--summon) ease backwards; }
-@keyframes court-new { 50% { transform: scale(1.5); } }
+/* The old number stands until the follower is there (--after), then leaves upwards while the new one comes from below, and the new one swells once. */
+.court-roll { display: inline-block; overflow: hidden; height: 1.4em; line-height: 1.4; vertical-align: bottom; animation: court-new var(--slide) calc(var(--after, var(--summon)) + var(--slide)) ease backwards; }
+.court-rolling { position: relative; display: block; animation: court-roll var(--slide) var(--after, var(--summon)) ease backwards; }
+.court-rolling::before { content: attr(data-was); position: absolute; left: 0; bottom: 100%; }
+@keyframes court-roll { from { transform: translateY(100%); } }
+@keyframes court-new { 50% { transform: scale(1.6); color: var(--sand); } }
 .court-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .court small { color: var(--pale-dim); font-size: var(--text-xs); }
 .court-row { display: flex; gap: var(--gap-3); align-items: center; white-space: nowrap; }
@@ -325,6 +338,9 @@ button.tray-place[aria-pressed="true"] { border-style: solid; background: var(--
 }
 /* What is asked stands beside the whole card, which is higher than the hand. */
 .table[data-card-up] .orders { min-height: var(--up-h); }
+/* The card taken up rises over the foot of the map. Behind it and the words beside it the table is dark from edge to edge,
+   with the line the bar has: a map that is zoomed in ends on that line, and does not show in the gaps round the card. */
+.table[data-card-up] .foot::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: calc(var(--up-h) + var(--foot-clear) + var(--gap-2)); background: var(--night); border-top: 1px solid var(--line); }
 @media (max-height: 640px) and (max-width: 559px) { .table[data-card-up] .play { height: calc(var(--up-h) + var(--foot-clear)); } }
 .woods { position: absolute; }
 .end { padding: var(--gap-2) 0; display: flex; flex-direction: column; gap: var(--gap-2); }

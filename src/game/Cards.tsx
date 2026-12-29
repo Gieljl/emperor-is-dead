@@ -267,6 +267,6 @@ function Lying({ theme, faction, here, nth, fresh }: { theme: Theme; faction: Fa
       <WoodPiece theme={theme} faction={faction} />
     </span>
   ) : (
-    <span className="tray-wood tray-gone" data-gone />
+    <span className="tray-wood tray-gone" data-gone={faction} />
   );
 }

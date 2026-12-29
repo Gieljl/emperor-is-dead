@@ -7,3 +7,8 @@
 .views-phone { position: absolute; left: 0; top: 0; transform-origin: 0 0; border: 1px solid var(--line); border-radius: var(--corner-card); background: var(--night); }
 .views-whole { flex: 1; min-height: 0; position: relative; }
 .views-whole :is(.table, .page, .home, .camp) { height: 100%; }
+
+/* The button that goes through several proposals (Proposals.tsx): in the corner of the map that the supply leaves free. */
+.proposals { position: fixed; z-index: var(--layer-notice); left: var(--gap-2); top: calc(env(safe-area-inset-top, 0px) + var(--tap) + var(--gap-6)); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; border-color: var(--sand); }
+.views-whole .proposals { position: absolute; }
+.proposals small { font-weight: 400; font-size: var(--text-xs); color: var(--pale-dim); }

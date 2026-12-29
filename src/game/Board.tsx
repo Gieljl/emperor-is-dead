@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { FACTIONS, Faction, HOME, REGIONS, RegionId } from "./engine/data";
 import { GameState, contested, unstable } from "./engine/engine";
 import { ARRAKIS } from "./map/arrakis";
@@ -27,6 +28,8 @@ export const tempo = { card: 1200 };
 const FAR = 4000;
 /** A region that can be chosen has come up off the board: its shadow falls this far beside it. */
 const SHADE = [10, 16];
+/** After this long a follower that flew over the map is back in it, whatever happened to its flight. */
+const LANDED = 1600;
 /** A decided region's disc lies this far under its name. */
 const UNDER = 76;
 
@@ -98,7 +101,8 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
     };
     const find = (selector: string) => document.querySelector(selector);
     // A move that was made comes from its player's court, and a follower that is summoned goes there.
-    const court = () => at(find(`[data-court="${seat}"]`)) ?? [w / 2, h + 200];
+    // In the court it goes to the number of its faction, which counts it.
+    const court = (f?: Faction): [number, number] => (f && at(find(`[data-court="${seat}"] [data-court-n="${f}"] svg`))) || at(find(`[data-court="${seat}"]`)) || [w / 2, h + 200];
     // The card being played lies under the map, with the followers it places on it, each in a place of its own.
     const card = () => at(find("[data-chosen] .face-picture")) ?? court();
     const hand = (f: Faction, nth: number) => {
@@ -107,7 +111,9 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
     };
     // The followers of a region that was decided go back to the supply, in the corner of the view.
     const supply = () => at(find("[data-supply-tray]")) ?? court();
-    return [hand, back ? card : court, supply] as const;
+    // A follower taken back goes to the place on the card that it left.
+    const lay = (f: Faction) => at(find(`[data-gone="${f}"]`)) ?? card();
+    return [hand, back ? lay : court, supply] as const;
   };
   let shown = scene;
   if (scene.state !== state && coming.current !== state) {
@@ -160,6 +166,26 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
   const held = React.useRef(takenIds);
   const wasHeld = held.current;
   React.useEffect(() => void (held.current = takenIds));
+  // A follower on its way between the map and what stands beside it (the card, a court, the supply) is drawn
+  // over everything, by the map's own measure: in the map itself it was out of sight under the card.
+  const [host, setHost] = React.useState<Element | null>(null);
+  React.useLayoutEffect(() => setHost(svg.current?.closest(".table") ?? null), []);
+  const over = React.useRef<SVGSVGElement>(null);
+  const [aloft, setAloft] = React.useState<{ scene: Scene; measure: string; held: Set<number>; left: number } | null>(null);
+  const flies = (s: Scene) => [s.gone.filter((g) => g.to), s.pieces.filter((p) => p.from && !p.slid)] as const;
+  React.useLayoutEffect(() => {
+    const [map, top] = [svg.current?.getScreenCTM?.(), over.current?.getScreenCTM?.()];
+    const [out, come] = flies(scene);
+    if (!map || !top || still() || !(out.length + come.length)) return setAloft(null);
+    const m = top.inverse().multiply(map);
+    setAloft({ scene, measure: `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`, held: wasHeld, left: out.length + come.length });
+    // Should an end not be told: the map takes them back by itself.
+    const timer = setTimeout(() => setAloft(null), LANDED);
+    return () => clearTimeout(timer);
+  }, [scene]);
+  const landed = () => setAloft((a) => (a && a.left > 1 ? { ...a, left: a.left - 1 } : null));
+  const up1 = aloft?.scene === shown;
+  const away = up1 ? ({ visibility: "hidden" } as const) : undefined;
   /** Up off the board: a region that can be chosen, or is. */
   const up = (r: RegionId) => can({ k: "region", region: r }) || is({ k: "region", region: r });
 
@@ -245,7 +271,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
       {line && <line key={line.id} className="swap-line" x1={line.from![0]} y1={line.from![1]} x2={line.x} y2={line.y} />}
       {shown.gone.map((g) => (
         <g key={`gone-${g.id}`} className="piece" style={{ transform: `translate(${g.x}px, ${g.y}px)` }}>
-          <g style={g.to ? ({ "--dx": g.to[0] - g.x, "--dy": g.to[1] - g.y } as React.CSSProperties) : undefined}>
+          <g style={g.to ? ({ "--dx": g.to[0] - g.x, "--dy": g.to[1] - g.y, ...away } as React.CSSProperties) : undefined}>
             <Fresh name={!g.to ? "piece-fade" : g.kind === "supply" ? "piece-store" : wasHeld.has(g.id) ? "piece-summon-held" : "piece-summon"}>
               <Block theme={theme} faction={g.faction} />
             </Fresh>
@@ -259,7 +285,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
         const name = `${theme.factions[p.faction].name} in ${theme.regions[p.region]}`;
         return (
           <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className={open ? "piece piece-choice" : (pieceAsked || takenIds.size > 0) && !taken ? "piece piece-rest" : "piece"} data-piece={`${p.region}:${p.faction}`} data-id={p.id} aria-label={open ? name : undefined} {...(open ? press(pick, () => tapped.current.unshift(p.id)) : {})}>
-            <g className={!p.from ? undefined : p.slid ? "piece-slide" : "piece-arrive"} style={p.from ? ({ "--dx": p.from[0] - p.x, "--dy": p.from[1] - p.y } as React.CSSProperties) : undefined}>
+            <g className={!p.from ? undefined : p.slid ? "piece-slide" : "piece-arrive"} style={p.from ? ({ "--dx": p.from[0] - p.x, "--dy": p.from[1] - p.y, ...(p.slid ? undefined : away) } as React.CSSProperties) : undefined}>
               {/* Room for a finger round the piece. */}
               <circle r={STEP / 2} fill="transparent" />
               {taken && <circle r={STEP / 2 + 1} cy="3" className="ring-chosen" />}
@@ -322,6 +348,32 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
         );
       })}
     </svg>
+    {host &&
+      createPortal(
+        <svg className="flights" ref={over} aria-hidden="true">
+          {aloft && up1 && (
+            <g transform={aloft.measure}>
+              {flies(aloft.scene)[0].map((g) => (
+                <g key={`gone-${g.id}`} style={{ transform: `translate(${g.x}px, ${g.y}px)`, "--dx": g.to![0] - g.x, "--dy": g.to![1] - g.y } as React.CSSProperties}>
+                  <g className={g.kind === "supply" ? "piece-store" : aloft.held.has(g.id) ? "piece-summon-held" : back ? "piece-leave" : "piece-summon"} onAnimationEnd={landed}>
+                    <Block theme={theme} faction={g.faction} />
+                  </g>
+                </g>
+              ))}
+              {flies(aloft.scene)[1].map((p) => (
+                <g key={p.id} style={{ transform: `translate(${p.x}px, ${p.y}px)`, "--dx": p.from![0] - p.x, "--dy": p.from![1] - p.y } as React.CSSProperties}>
+                  <g className="piece-arrive" onAnimationEnd={landed}>
+                    <g transform={`rotate(${p.turn})`}>
+                      <Block theme={theme} faction={p.faction} />
+                    </g>
+                  </g>
+                </g>
+              ))}
+            </g>
+          )}
+        </svg>,
+        host,
+      )}
     </div>
   );
 }

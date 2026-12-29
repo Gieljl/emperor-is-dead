@@ -6,6 +6,7 @@
 //   &level=hard           the computer's level (easy, normal, hard)
 //   &seed=7               another game
 //   &view=mini            on a computer: at the size of a phone, see Views.tsx
+//   &choose=...           several proposals to go through, see Proposals.tsx
 //
 // VITE_TRIAL holds the same for a build that has no address to read them from:
 //   VITE_TRIAL="at=late&level=hard" yarn trial:build
@@ -23,6 +24,7 @@ import { LEVELS, Level } from "../src/game/ai/ai";
 import { Game } from "../src/game/Game";
 import { DUNE } from "../src/game/themes/dune";
 import { MOMENTS, OPENINGS } from "./moments";
+import { Proposals } from "./Proposals";
 import { Views } from "./Views";
 
 const asked = new URLSearchParams(location.search);
@@ -38,10 +40,14 @@ document.documentElement.dataset.trial = at;
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {asked.has("alone") ? (
-      <Game theme={DUNE} start={moment(level, seed)} opening={OPENINGS[at]} />
+      <>
+        <Game theme={DUNE} start={moment(level, seed)} opening={OPENINGS[at]} />
+        <Proposals asked={param("choose")} />
+      </>
     ) : (
       <Views first={param("view")}>
         <Game theme={DUNE} start={moment(level, seed)} opening={OPENINGS[at]} />
+        <Proposals asked={param("choose")} />
       </Views>
     )}
   </React.StrictMode>,

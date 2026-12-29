@@ -203,6 +203,10 @@ describe("the game on screen", () => {
     expect(all("[data-piece]")).toHaveLength(pieces - 1);
     expect(all(".piece-summon-held")).toHaveLength(1);
     expect(court()).not.toBe(before);
+    // Its number in the court rolls on from the old one, when the follower is there.
+    expect(all('[data-court="0"] [data-rolls]')).toHaveLength(1);
+    const rolling = $('[data-court="0"] .court-rolling')!;
+    expect(Number(rolling.textContent)).toBe(Number(rolling.dataset.was) + 1);
     expect(stored().moves).toHaveLength(1);
     // The card lies on the player's pile, face up for everyone, with the number of cards played.
     expect(all("[data-pile]").map((p) => [p.dataset.pile, p.dataset.last])).toEqual(expect.arrayContaining([["1", "assemble"], ["0", undefined]]));
