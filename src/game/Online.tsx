@@ -62,8 +62,11 @@ function standing(entry: OnlineEntry): React.ReactNode {
   return <>Your turn{entry.deadline ? <>, {<TimeLeft until={entry.deadline} />} left</> : null}</>;
 }
 
-/** This device's online games: the ones that wait for you first. */
-export function GameList({ games, onOpen, onForget }: { games: OnlineEntry[]; onOpen: (entry: OnlineEntry) => void; onForget: (entry: OnlineEntry) => void }) {
+/** How many played games are in view before the rest is asked for. */
+const PLAYED_SHOWN = 5;
+const played = (entry: OnlineEntry) => !!entry.gone || entry.status === "over";
+
+function GameRows({ games, onOpen, onForget }: { games: OnlineEntry[]; onOpen: (entry: OnlineEntry) => void; onForget: (entry: OnlineEntry) => void }) {
   return (
     <ul className="games">
       {games.map((entry) => (
@@ -74,9 +77,41 @@ export function GameList({ games, onOpen, onForget }: { games: OnlineEntry[]; on
             <span>{standing(entry)}</span>
             <small>{entry.gone ? "Remove" : CLOCKS[entry.clock].name}</small>
           </button>
+          {played(entry) && !entry.gone && (
+            <button className="btn btn-icon" onClick={() => onForget(entry)} aria-label="Remove this game from the list" data-forget={entry.id}>
+              <Sign name="close" />
+            </button>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * This device's online games: the ones that go on, those that wait for you
+ * first. The played ones have a heading of their own under them: the last
+ * few, each with a cross to take it off the list.
+ */
+export function GameList({ games, onOpen, onForget }: { games: OnlineEntry[]; onOpen: (entry: OnlineEntry) => void; onForget: (entry: OnlineEntry) => void }) {
+  const [all, setAll] = React.useState(false);
+  const live = games.filter((g) => !played(g));
+  const done = games.filter(played);
+  return (
+    <>
+      {live.length > 0 && <GameRows games={live} onOpen={onOpen} onForget={onForget} />}
+      {done.length > 0 && (
+        <section className="played" data-played>
+          <h2>Played</h2>
+          <GameRows games={all ? done : done.slice(0, PLAYED_SHOWN)} onOpen={onOpen} onForget={onForget} />
+          {done.length > PLAYED_SHOWN && !all && (
+            <button className="btn" onClick={() => setAll(true)} data-played-all>
+              Show all {done.length}
+            </button>
+          )}
+        </section>
+      )}
+    </>
   );
 }
 

@@ -344,6 +344,13 @@ button.tray-place[aria-pressed="true"] { border-style: solid; background: var(--
 .rules-sign { flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center; color: var(--pale); background: var(--night-high); border: 1px solid var(--line); border-radius: var(--corner); }
 .rules-set { display: flex; align-items: center; gap: var(--gap-1); color: var(--pale-dim); }
 .rules-set span { margin-left: var(--gap-2); }
+/* What's new: a release with its date, and each line with the word for its kind in a column of its own. */
+.whats-new { font-size: var(--text-s); }
+.whats-new + .whats-new { margin-top: var(--gap-4); padding-top: var(--gap-4); border-top: 1px solid var(--line); }
+.whats-new h3 { margin-top: 0; }
+.whats-new ul { list-style: none; margin-top: var(--gap-3); display: flex; flex-direction: column; gap: var(--gap-3); }
+.whats-new li { display: grid; grid-template-columns: 5.5em 1fr; column-gap: var(--gap-3); line-height: 1.4; }
+.whats-new li b { font-weight: 600; color: var(--pale-dim); }
 
 /* The notice of a new version: over the start or the game, which stays in use, so a turn is never cut off. */
 .notice { position: fixed; top: calc(env(safe-area-inset-top, 0px) + var(--tap) + var(--gap-5)); left: 50%; z-index: var(--layer-notice); width: min(22rem, calc(100vw - 2 * var(--gap-4))); transform: translateX(-50%); padding: var(--gap-4); display: flex; flex-direction: column; gap: var(--gap-2); background: var(--night-high); border: 1px solid var(--sand); box-shadow: var(--lifted); animation: notice-in var(--slide) ease-out; }

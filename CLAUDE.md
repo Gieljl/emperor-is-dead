@@ -11,6 +11,7 @@
 - The rules of online play (invites, clocks, passing on, leaving, chat, rematch, another device, notifications) are plain functions in `server/src/match.ts` and `waitingRoom.ts` with a test each; `worker.ts` only stores and sends. A change there is played by browsers: `yarn test:online`.
 - The server never runs the computer opponent: a Worker on the free plan has no time for it. A seat that leaves a game for three or four passes from then on.
 - A notification has no name of the publisher's game in it, and `public/sw.js` only shows notifications: it keeps no files, so it cannot hold back an update.
+- The tutorial's lessons (`src/game/tutorial/lessons.ts`) are played through by `lessons.test.ts` and, in Chrome, by `yarn test:browser`. A change to a lesson's start, steps or moves raises `LESSONS_VERSION`, so that a lesson kept on a device starts again instead of going on in a game it no longer fits. Its words take every name from the theme, and stay short: beside a card that is played there is room for 80 letters on a small phone.
 
 ## How the game looks
 
@@ -31,6 +32,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
 - **History is a button on the map, as in Mordaunted** (`History.tsx`); the owner asked for this on 28 December 2026, after a first one that he found ugly. The map then shows a moment of the game: a band says so, with the cross that goes back, and the move stands between two arrows under the map. Timeline and Log are two more buttons on the map, both off until the player turns them on. A button on the map has its name under its sign, and one that is on is filled.
 - **The hand lies at the bottom edge of the screen, with the court of the one who plays here above it**; the owner asked for this on 28 December 2026. A card taken up rises over that court. The cards run to the edge itself, as in Mordaunted, with no room under them (`--foot-clear` keeps only what is tapped above the line an iPhone draws there).
 - **The bar sticks to the top and is not seen through, and the page has no `apple-mobile-web-app-status-bar-style`.** An iPhone (iOS 26 and later) otherwise lays a blur over the top of a game on the Home Screen. It cannot be tried in Chrome: ask the owner to look on his phone.
+- **The tutorial takes no room from the map**: its guide is a card in the place of the hand, above the hand where a step is about the hand, and while a card is played its words stand where the game asks its own questions. What a step points at has a line in the colour of the spice between dark edges (`Spotlight.tsx`). It starts from the homepage, where it is the main button until a lesson was finished, and from its sign at the start of a game; a lesson is the game on this device while it lasts.
 - **The menus are those of Mordaunted**; the owner asked for this on 28 December 2026. The homepage (`Home.tsx`) is the introduction. Every game starts in `Camp.tsx`, with three tabs: the games in progress (on this device and online), a new game on this device, and online. What starts a game stays in sight at its foot, with one line on what it starts. The rulebook and Settings are popups behind their own buttons, at the start and in the menu of a game. A game on this device waits among the games in progress; a page loaded again opens where it was left.
 - **A button that goes somewhere has its sign**: all signs are in `Sign` (`pieces.tsx`), plain lines on a grid of 24. A new button with a sign is explained in the last chapter of the rulebook (`BUTTONS` in `Rulebook.tsx`).
 - **Tabs and choices look different.** Tabs (`.tabs`) go to another page, each with its sign over its name, and the open one runs on into the page under it. A choice (`.seg`) sets something and has a line under the chosen one.
@@ -47,3 +49,7 @@ Lessons from Mordaunted, the owner's other game, where each of these went wrong 
 - `yarn shots` takes screenshots of it on phones and a computer. The owner likes to see every change on screen that way, and to try it before it is merged.
 - The skill `trial-version` tells how to give the owner something to try on a phone.
 - Do not write a new test page or screenshot script: extend these.
+
+## Release notes
+
+`src/game/whatsNew.ts`: what a player reads under What's new, once after an update and again from Settings. An entry is for news worth a popup; the text of an entry already merged to main is history. Don't change it; add a new entry instead. Every line has a tag: new, improved, changed or fixed. The names of the theme stay out of it.

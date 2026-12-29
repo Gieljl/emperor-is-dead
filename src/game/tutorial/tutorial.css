@@ -1,0 +1,42 @@
+/* The tutorial: the guide's card, the outline round what a step points at, and the list of lessons. */
+
+/* The guide: a card of the game with the step's words on it. It lies in the place of the hand and grows upward, as a card taken up does. */
+.guide { position: absolute; left: 0; bottom: var(--foot-clear, 0px); z-index: var(--layer-guide); width: 100%; max-width: var(--guide-w); display: flex; flex-direction: column; gap: var(--gap-2); padding: var(--gap-3); background: var(--card); color: var(--card-ink); border-radius: var(--corner-card); box-shadow: var(--lifted); font-size: var(--text-s); line-height: 1.35; }
+/* It lies over the buttons on the map where it reaches them, and the hand keeps its place while the line above it says nothing. */
+.table[data-lesson] .foot { z-index: var(--layer-guide); }
+.table[data-lesson] .turn:has(.prompt:empty) { display: flex; visibility: hidden; }
+/* A step about the hand: the card lies above it. */
+.guide[data-at="above"] { bottom: calc(var(--hand-h) + env(safe-area-inset-bottom, 0px) + var(--gap-2)); }
+.guide header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gap-3); }
+.guide h3 { margin: 0; color: var(--card-ink); font: 600 var(--text-m)/1.2 var(--font); }
+.guide small { flex: none; color: var(--card-dim); font: 600 var(--text-xs)/1 var(--font); font-variant-numeric: tabular-nums; }
+.guide .btn:not(.btn-main) { background: none; border-color: var(--card-dim); }
+.guide .btn:not(.btn-main):hover { background: var(--pale); }
+.guide .btn-main { background: var(--night); color: var(--pale); border-color: var(--night); }
+.guide .btn-main:hover:not(:disabled) { background: var(--night-high); }
+.guide :focus-visible { outline-color: var(--card-ink); }
+.guide-figure { display: flex; flex-wrap: wrap; gap: var(--gap-1) var(--gap-4); }
+.guide-figure li { display: flex; align-items: center; gap: var(--gap-1); }
+.guide-sets { display: inline-flex; gap: var(--gap-2); }
+.guide-sets i { display: inline-flex; }
+/* The end of a lesson's game: only the guide stands in the foot. */
+.play-guide { justify-content: flex-end; }
+
+/* The outline round what a step points at: sand between dark edges, so it shows on the map and on a card alike. */
+.spot { position: fixed; inset: 0; width: 100%; height: 100%; z-index: var(--layer-spot); pointer-events: none; }
+.spot-edge { fill: none; stroke: var(--night); stroke-width: 7px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.spot-line { fill: none; stroke: var(--sand); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; animation: spot-beat var(--beat) ease-in-out infinite; }
+@keyframes spot-beat { 50% { stroke: var(--pale); } }
+@media (prefers-reduced-motion: reduce) {
+  .spot-line { animation: none; }
+}
+
+/* The lessons to choose from: each a button, with a sentence on what it teaches. */
+.lessons { display: flex; flex-direction: column; gap: var(--gap-4); }
+.lessons li { display: flex; flex-direction: column; gap: var(--gap-1); }
+.lessons .btn { text-align: left; }
+
+/* A low screen (a phone on its side): the guide's card is tighter, so that it stays under the court above the hand. */
+@media (max-height: 520px) {
+  .guide { padding: var(--gap-2) var(--gap-3); gap: var(--gap-1); }
+}

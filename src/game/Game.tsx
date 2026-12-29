@@ -12,17 +12,22 @@ import { AddToHome } from "./AddToHome";
 import { Camp, CampTab, deviceGame } from "./Camp";
 import { Home } from "./Home";
 import { Chat, Handover, Invite, Join, TimeLeft, listed, useOnlineGame } from "./Online";
-import { MatchView, OnlineEntry, findGame, listGames, gameInAddress, inviteInAddress, lastChat, nameOf, seatInAddress, takeSeat, tidyInvite } from "./online";
+import { MatchView, OnlineEntry, findGame, listGames, gameInAddress, inviteInAddress, lastChat, nameOf, playerName, seatInAddress, takeSeat, tidyInvite } from "./online";
 import { News } from "./News";
 import { PieceIcon, Sign, Woods } from "./pieces";
-import { Pick, nextPicks, onCard, placedBy, previewOf, putTogether, waysOf } from "./play/picks";
+import { Pick, nextPicks, onCard, placedBy, previewOf, putTogether, samePick, waysOf } from "./play/picks";
 import { storyOf } from "./play/story";
 import { Chapter, Rulebook } from "./Rulebook";
 import { Settings } from "./Settings";
 import { Saved, loadSaved, replay, storeSaved } from "./saved";
 import { still } from "./settings";
+import { WhatsNew } from "./WhatsNew";
+import { Release, latestReleases, markNewsSeen, newsOnOpening } from "./whatsNew";
 import { leaderText, promptText, resultText, struggleText } from "./text";
 import { Theme } from "./themes/theme";
+import { Guide } from "./tutorial/Guide";
+import { LESSONS, LESSON_IDS, LessonId, afterMove, goToStep, lessonOf, lessonsDone, markDone, playOn, startLesson, stepBefore, tapOf, wordsOf } from "./tutorial/lessons";
+import { Spotlight } from "./tutorial/Spotlight";
 import { ZoomPan } from "./ZoomPan";
 
 /** What is on screen instead of the game on this device: an invite, a seat to take over, or one online game. */
@@ -78,7 +83,7 @@ export interface Opening {
 export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | null; opening?: Opening }) {
   const keep = start === undefined;
   const [saved, setSaved] = React.useState<Saved | null>(() => (keep ? loadSaved() : start));
-  const [popup, setPopup] = React.useState<null | "rules" | "settings" | "install">(opening?.popup ?? null);
+  const [popup, setPopup] = React.useState<null | "rules" | "settings" | "install" | "lessons">(opening?.popup ?? null);
   const [online, setOnline] = React.useState<Online>(() => (keep ? opened() : null));
   // The app on the Home Screen opens where games start; the site opens on its homepage.
   const [screen, setScreen] = React.useState<Screen>(() => opening?.screen ?? (!keep ? (saved ? "table" : "home") : saved && wasAt() === "table" ? "table" : wasAt() === "camp" || isStandalone() ? "camp" : "home"));
@@ -92,8 +97,16 @@ export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | 
   React.useEffect(() => {
     if (keep) tidyInvite();
   }, [keep]);
+  /** What's new: what this device has not seen, once at the opening, unless the page was opened for a game online. */
+  const [news, setNews] = React.useState<Release[]>(() => (keep && !opening?.popup ? newsOnOpening(online !== null) : []));
+  React.useEffect(() => {
+    if (news.length) markNewsSeen();
+  }, [news]);
   const onRules = () => setPopup("rules");
   const onSettings = () => setPopup("settings");
+  const onLessons = () => setPopup("lessons");
+  /** A lesson is a game on this device: it starts on the table at once. */
+  const learn = (id: LessonId) => (setPopup(null), setOnline(null), setSaved(startLesson(id, playerName() || "Player 1")), setScreen("table"));
   const camp = (to: CampTab | null = null) => (setTab(to), setOnline(null), setScreen("camp"));
   const open = (entry: OnlineEntry) => setOnline({ at: "game", entry });
   /** What goes on, for the homepage: the game on this device, or the online games. */
@@ -112,7 +125,7 @@ export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | 
       ) : screen === "table" && saved ? (
         <Table theme={theme} saved={saved} onChange={(next) => (setSaved(next), next || camp("device"))} onRules={onRules} onSettings={onSettings} onCamp={() => camp("games")} />
       ) : screen === "home" ? (
-        <Home theme={theme} going={going} onPlay={() => camp()} onContinue={() => (kept && !kept.over ? setScreen("table") : camp("games"))} onRules={onRules} onSettings={onSettings} onInstall={() => setPopup("install")} />
+        <Home theme={theme} going={going} onPlay={() => camp()} onContinue={() => (kept && !kept.over ? setScreen("table") : camp("games"))} onLearn={lessonsDone().length ? null : () => learn("first")} onLessons={onLessons} onRules={onRules} onSettings={onSettings} onInstall={() => setPopup("install")} />
       ) : (
         <Camp
           key={tab}
@@ -123,18 +136,35 @@ export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | 
           onStart={(game) => (setSaved(game), setScreen("table"))}
           onOpen={open}
           onJoin={(id, invite) => setOnline(findGame(id) ? { at: "game", entry: findGame(id)! } : { at: "join", id, invite })}
+          onLessons={onLessons}
           onRules={onRules}
           onSettings={onSettings}
           onHome={() => setScreen("home")}
         />
       )}
       {popup === "rules" && <Rulebook theme={theme} first={opening?.chapter} onClose={() => setPopup(null)} />}
-      {popup === "settings" && <Settings onInstall={() => setPopup("install")} onClose={() => setPopup(null)} />}
+      {popup === "settings" && <Settings onInstall={() => setPopup("install")} onNews={() => (setPopup(null), setNews(latestReleases()))} onClose={() => setPopup(null)} />}
+      {popup === "lessons" && (
+        <Modal title="Tutorial" onClose={() => setPopup(null)}>
+          <ol className="lessons">
+            {LESSON_IDS.map((id, i) => (
+              <li key={id}>
+                <button className="btn" onClick={() => learn(id)} data-lesson={id}>
+                  {i + 1}. {LESSONS[id].name}
+                </button>
+                <p className="note">{LESSONS[id].about}</p>
+              </li>
+            ))}
+          </ol>
+          {kept && !kept.over && !saved?.tutorial && <p className="note">A lesson replaces your game in progress on this device.</p>}
+        </Modal>
+      )}
       {popup === "install" && (
         <Modal title="Add to Home Screen" onClose={() => setPopup(null)} wide>
           <AddToHome theme={theme} />
         </Modal>
       )}
+      {news.length > 0 && !popup && <WhatsNew news={news} onClose={() => setNews([])} />}
       <NewVersion />
     </>
   );
@@ -283,6 +313,8 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   /** Online the game can end outside its rules, and only one seat is played here. */
   const over = !!live.result || !!online?.ended;
   const mine = !online || online.seat === seat;
+  /** A lesson of the tutorial: the step it is at says what can be tapped. */
+  const lesson = online ? null : lessonOf(saved);
   /** This player left a game that the others play on. */
   const gaveUp = !!online?.left[online.seat];
   const ways = React.useMemo(() => (sel ? waysOf(live, seat, sel.card) : []), [live, seat, sel?.card]);
@@ -304,7 +336,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
       return online.send(m);
     }
     const next = applyMove(live, m);
-    onChange({ ...saved, moves: [...saved.moves, m] });
+    onChange(afterMove({ ...saved, moves: [...saved.moves, m] }));
     setSel(null);
     if (next.events.some((e) => e.t === "struggle") && !next.result) showStruggle();
     else setPopup(null);
@@ -330,9 +362,25 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   commitRef.current = commit;
   React.useEffect(() => {
     if (!computer || looking || popup) return;
-    const timer = setTimeout(() => commitRef.current(chooseMove(live, computer)), pace.think);
+    // In a lesson the computer plays what the lesson has written for it, and only when its step has come.
+    const reply = lesson ? (lesson.step.k === "watch" ? lesson.step.reply : null) : chooseMove(live, computer);
+    if (!reply) return;
+    const timer = setTimeout(() => commitRef.current(reply), pace.think);
     return () => clearTimeout(timer);
-  }, [computer, looking, popup, live]);
+  }, [computer, looking, popup, live, lesson?.step]);
+  const toStep = (step: number) => {
+    setSel(null);
+    setPopup(null);
+    onChange(goToStep(saved, step));
+  };
+  /** The end of a lesson: on to the next one, or back to the start. */
+  const lessonDone = () => {
+    if (!lesson) return;
+    markDone(lesson.lesson.id);
+    onChange(lesson.lesson.id === "first" ? startLesson("end", names[0]) : null);
+  };
+  /** The one thing the lesson lets the player tap now. */
+  const tap = lesson && tapOf(lesson.step, sel);
   /** Taking back goes to the last move of a person: the computer's answers go with it. */
   const takeBack = () => {
     const moves = [...saved.moves];
@@ -347,7 +395,8 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   // The followers a card places lie on it. One is taken up, the first unless another was tapped, and goes to the region tapped next.
   const places = !!sel && ways.some((w) => w.picks.some((p) => p.k === "put"));
   const lying = sel && places ? onCard(live, sel.card, sel.picks) : [];
-  const held = !effect && lying.length ? (sel!.held && lying.includes(sel!.held) ? sel!.held : lying[0]) : undefined;
+  // In a lesson it is the follower the step is about.
+  const held = !effect && lying.length ? (tap?.k === "put" ? tap.faction : sel!.held && lying.includes(sel!.held) ? sel!.held : lying[0]) : undefined;
   /** The move whose news was tapped away. */
   const [read, setRead] = React.useState(-1);
   /** Where the card lay in the hand, for its way up. */
@@ -379,7 +428,29 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
     else if (p.k === "piece") setSel({ ...sel, summon: { region: p.region, faction: p.faction }, undone: false });
   };
 
-  const choices: Pick[] = looking || !sel || move ? [] : effect ? summons.map((s) => ({ k: "piece", ...s })) : step!.choices.filter((c) => c.k !== "put" || c.faction === held).map(onMap);
+  const offered: Pick[] = looking || !sel || move ? [] : effect ? summons.map((s) => ({ k: "piece", ...s })) : step!.choices.filter((c) => c.k !== "put" || c.faction === held).map(onMap);
+  const choices = lesson ? offered.filter((c) => tap && samePick(c, onMap(tap))) : offered;
+  const mayPlay = (card: CardId) => !lesson || (lesson.step.k === "play" && lesson.step.card === card);
+  const words = lesson && !looking ? wordsOf(lesson.step, sel, theme) : null;
+  const before = lesson && stepBefore(lesson.lesson, lesson.index);
+  /** The guide's card lies in the place of the hand, or above it; while a card is played its words stand beside that card. */
+  const guide = lesson && words && words.at !== "prompt" && (
+    <Guide
+      theme={theme}
+      lesson={lesson.lesson}
+      step={lesson.step}
+      index={lesson.index}
+      words={words}
+      state={live}
+      names={names}
+      waiting={popup === "settle"}
+      onBack={before === null ? null : () => toStep(before!)}
+      onNext={() => (lesson.index + 1 < lesson.lesson.steps.length ? toStep(lesson.index + 1) : lessonDone())}
+      onPlayOn={live.result ? null : () => (markDone(lesson.lesson.id), onChange(playOn(saved)))}
+    />
+  );
+  /** The hand makes way for the guide's card, unless the step is about the hand. */
+  const handAway = !!sel || (!!words && words.at === "card");
   const chosen: Pick[] = sel && !effect ? sel.picks.map(onMap) : [];
   const struggle = live.events.find((e) => e.t === "struggle");
   /** The map is showing a power struggle: nothing is asked until it has. */
@@ -388,6 +459,10 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
       ? struggleText(theme, struggle.region, struggle.result)
     : over
       ? ""
+      : lesson && sel
+        ? words!.text
+      : lesson && !computer
+        ? lesson.step.k === "pass" ? "Your turn: pass." : ""
       : !sel
         ? computer
           ? `${names[seat]} is thinking.`
@@ -411,7 +486,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
   const up = looking || over ? null : (sel ?? leaving);
 
   return (
-    <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={looking && view.log ? "" : undefined} data-card-up={sel && !looking ? "" : undefined}>
+    <div className="table" data-turn={seat} data-over={live.result ? "" : undefined} data-looking={looking ? "" : undefined} data-log-open={looking && view.log ? "" : undefined} data-card-up={sel && !looking ? "" : undefined} data-lesson={lesson?.lesson.id}>
       <header className="bar">
         <button className="btn btn-icon" onClick={() => setPopup("menu")} aria-label={online?.unread ? "Menu, new in the chat" : "Menu"} data-menu data-unread={online?.unread ? "" : undefined}>
           <Sign name="menu" />
@@ -485,7 +560,10 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
             {online.trouble}
           </p>
         )}
-        {over && !looking ? (
+        {over && !looking && guide ? (
+          // The end of a lesson's game: the guide tells how it ended, and has the way on.
+          <div className="play play-guide">{guide}</div>
+        ) : over && !looking ? (
           <End theme={theme} state={live} names={names} ended={online?.ended ?? null} again={online ? online.rematch.text : "New game"} onNew={online ? online.rematch.go : () => onChange(null)} onLeave={online ? online.leave : onCamp} busy={online?.busy} onBack={lookBack} />
         ) : looking ? (
           <LookBack theme={theme} names={names} story={story} at={back} onGo={setBack} view={view} onLeave={() => setBack(null)} />
@@ -498,7 +576,7 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
                 {sel ? "" : prompt}
               </p>
               {!computer && !settling && !sel && mine && (
-                <button className="btn" onClick={pass} disabled={online?.busy} data-pass>
+                <button className="btn" onClick={pass} disabled={online?.busy || (!!lesson && lesson.step.k !== "pass")} data-pass>
                   Pass
                 </button>
               )}
@@ -515,12 +593,12 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
               )}
             </div>
             {/* While the computer thinks or a friend online plays, the hand of the person at this side of the table stays in view. */}
-            <div className="hand" data-hand={sel ? undefined : ""} data-away={sel ? "" : undefined} data-n={live.players[computer || !mine ? me : seat].hand.length} aria-busy={online?.busy || undefined} {...(sel ? { inert: "" } : {})}>
+            <div className="hand" data-hand={sel ? undefined : ""} data-away={handAway ? "" : undefined} data-n={live.players[computer || !mine ? me : seat].hand.length} aria-busy={online?.busy || undefined} {...(handAway ? { inert: "" } : {})}>
               {live.players[computer || !mine ? me : seat].hand.map((card, i) => (
                 <span key={i} className="hand-place" data-out={up?.index === i ? "" : undefined}>
                   <button
                     className="card"
-                    disabled={!!computer || settling || !mine || online?.busy}
+                    disabled={!!computer || settling || !mine || online?.busy || !mayPlay(card)}
                     aria-label={`${theme.cards[card].name}. ${theme.cards[card].text}`}
                     onClick={(e) => {
                       const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
@@ -543,11 +621,12 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
                     factions={placedBy(live, sel.card).map((faction) => ({ faction, n: putTogether(live, sel.card, faction) }))}
                     lying={lying}
                     held={held}
-                    onHold={(f) => setSel({ ...sel, held: f })}
+                    onHold={(f) => !lesson && setSel({ ...sel, held: f })}
                   />
                 )}
               </RisenCard>
             )}
+            {guide}
             {sel && (
               <div className="orders">
                 <p className="prompt" data-prompt aria-live="polite">
@@ -616,9 +695,14 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
             <button className="btn btn-sign" onClick={() => (setPopup(null), onSettings())} data-settings>
               <Sign name="gear" /> Settings
             </button>
-            {!online && (
+            {!online && !lesson && (
               <button className="btn btn-sign" disabled={!saved.moves.some((m) => !saved.computers?.[m.seat])} onClick={takeBack}>
                 <Sign name="undo" /> Take back the last move
+              </button>
+            )}
+            {lesson && (
+              <button className="btn btn-sign" onClick={() => toStep(0)} disabled={lesson.index === 0} data-lesson-again>
+                <Sign name="undo" /> Start this lesson again
               </button>
             )}
             {online && (
@@ -638,16 +722,26 @@ function Table({ theme, saved, onChange, onRules, onSettings, onCamp, online }: 
                 </button>
               )
             ) : (
-              <button className="btn btn-sign btn-danger" onClick={() => setPopup("leave")}>
-                <Sign name="bin" /> End this game
+              !lesson && (
+                <button className="btn btn-sign btn-danger" onClick={() => setPopup("leave")}>
+                  <Sign name="bin" /> End this game
+                </button>
+              )
+            )}
+            {lesson ? (
+              // A lesson can be played again, so leaving it throws nothing away.
+              <button className="btn btn-sign" onClick={() => onChange(null)} data-end-game>
+                <Sign name="back" /> Leave the tutorial
+              </button>
+            ) : (
+              <button className="btn btn-sign" onClick={online ? online.leave : onCamp} data-leave>
+                <Sign name="back" /> Back to your games
               </button>
             )}
-            <button className="btn btn-sign" onClick={online ? online.leave : onCamp} data-leave>
-              <Sign name="back" /> Back to your games
-            </button>
           </div>
         </Modal>
       )}
+      {words && !popup && <Spotlight spots={words.spots} theme={theme} />}
       {popup === "resign" && online && (
         <Modal title="Resign?" onClose={() => setPopup(null)}>
           <p>{names.length > 2 ? "You give up the game, and the others play on without you." : `You give up the game, and ${names[1 - online.seat]} wins.`} This cannot be undone.</p>

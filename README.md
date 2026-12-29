@@ -22,7 +22,11 @@ yarn shots          # screenshots of the trial version on phones and a computer
 
 Every follower is a wooden piece with a place of its own in its region (`map/places.ts`, `play/scene.ts`): it stays where it lies, comes from the card that is played and goes to the court of whoever summons it.
 
+The tutorial (`src/game/tutorial/`) is two short lessons on the real table: your first turns, and the end of a game. Each has a fixed start and a computer that plays what the lesson has written for it (`lessons.ts`); a guide's card in the place of the hand tells one step at a time, and only what the step asks for can be tapped. Someone who never finished a lesson gets it as the main button at the start.
+
 A card is played one tap at a time (`src/game/play/picks.ts`): the screen only offers what leads to a move the rules have. A game is kept on the device as its start and its moves (`saved.ts`), so History can show every position. A button on the map opens it: the map shows a moment of the game, with the move between two arrows under it. Two more buttons on the map turn on a timeline to drag through and a log of every move under its power struggle (`History.tsx`, `play/story.ts`).
+
+What an update brought stands under What's new (`src/game/whatsNew.ts`, `WhatsNew.tsx`): a player who was here before sees it once when the game opens, and anyone reads it again in Settings.
 
 ## Online
 

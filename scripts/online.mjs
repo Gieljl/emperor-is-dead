@@ -240,9 +240,12 @@ async function play(browser, table) {
     await host.shot("9-rematch");
     await host.locator("[data-waiting] .btn", { hasText: "Back" }).click();
   } else await host.locator("[data-end] [data-leave]").click();
-  await host.locator("[data-camp] [data-game]").first().waitFor();
+  // The game that was played stands under Played, and is taken off the list with its cross.
+  await host.locator("[data-camp] [data-played] [data-game]").waitFor();
   await host.fits("your games");
   await host.shot("9-your-games");
+  await host.locator("[data-played] [data-forget]").click();
+  await host.locator("[data-played]").waitFor({ state: "detached" });
   if (errors.length) throw new Error(errors.join("; "));
   console.log(`${[table.host, ...table.guests].map((x) => x.name).join(", ")}: ${turns} turns. ${ends[0].split("\n")[0]}`);
 }

@@ -7,6 +7,7 @@ import { FACTIONS } from "./engine/data";
 import { Saved, replay } from "./saved";
 import { nextStruggleText } from "./text";
 import { Theme } from "./themes/theme";
+import { LESSONS } from "./tutorial/lessons";
 
 const NAMES_KEY = "emperor:names";
 const storedNames = (): string[] => {
@@ -31,7 +32,7 @@ export function deviceGame(theme: Theme, saved: Saved): { title: string; standin
   const state = replay(saved).at(-1)!;
   const people = saved.names.filter((_, i) => !saved.computers?.[i]);
   const level = saved.computers?.find(Boolean);
-  const title = people.length === 1 && level ? `Against the computer, ${level}` : listed(saved.names);
+  const title = saved.tutorial ? `Tutorial: ${LESSONS[saved.tutorial.lesson].name}` : people.length === 1 && level ? `Against the computer, ${level}` : listed(saved.names);
   return { title, standing: state.result ? "Finished" : nextStruggleText(theme, state), over: !!state.result };
 }
 
@@ -68,6 +69,7 @@ export function Camp({
   onStart,
   onOpen,
   onJoin,
+  onLessons,
   onRules,
   onSettings,
   onHome,
@@ -81,6 +83,7 @@ export function Camp({
   onStart: (saved: Saved) => void;
   onOpen: (entry: OnlineEntry) => void;
   onJoin: (id: string, invite: string) => void;
+  onLessons: () => void;
   onRules: () => void;
   onSettings: () => void;
   onHome: () => void;
@@ -147,6 +150,9 @@ export function Camp({
               <Sign name="home" size={24} />
             </button>
             <h1>Play</h1>
+            <button className="btn btn-icon" onClick={onLessons} aria-label="Tutorial" title="Tutorial" data-lessons>
+              <Sign name="learn" size={24} />
+            </button>
             <button className="btn btn-icon" onClick={onRules} aria-label="Rulebook" title="Rulebook" data-rules>
               <Sign name="book" size={24} />
             </button>

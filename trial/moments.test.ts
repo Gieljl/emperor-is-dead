@@ -6,7 +6,7 @@ describe("the moments of the trial version", () => {
     const saved = MOMENTS[at]("normal", 7);
     if (!saved) return expect(OPENINGS[at]).toBeDefined();
     const state = replay(saved!).at(-1)!;
-    expect(!!state.result).toBe(at === "end");
+    expect(!!state.result).toBe(at === "end" || at === "lesson2-end");
     if (!state.result) expect(state.turn).toBe(0);
   }, 60_000);
 });

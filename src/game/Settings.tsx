@@ -54,7 +54,7 @@ function Notify() {
 }
 
 /** Settings: what the player sets on this device, for every game. */
-export function Settings({ onInstall, onClose }: { onInstall: () => void; onClose: () => void }) {
+export function Settings({ onInstall, onNews, onClose }: { onInstall: () => void; onNews: () => void; onClose: () => void }) {
   const [settings, setSettings] = React.useState(loadSettings);
   const [name, setName] = React.useState(playerName);
   const set = (next: typeof settings) => (setSettings(next), storeSettings(next));
@@ -78,6 +78,11 @@ export function Settings({ onInstall, onClose }: { onInstall: () => void; onClos
             <Notify />
           </>
         )}
+        <Setting sign="log" name="What's new" note="What the last updates brought.">
+          <button className="btn" onClick={onNews} data-whats-new>
+            Read
+          </button>
+        </Setting>
         {!isStandalone() && (
           <Setting sign="install" name="Home Screen" note="The game opens as an app, without the bars of the browser.">
             <button className="btn" onClick={onInstall}>

@@ -131,6 +131,8 @@ const SIGNS = {
   device: "M8 3H16A1 1 0 0 1 17 4V20A1 1 0 0 1 16 21H8A1 1 0 0 1 7 20V4A1 1 0 0 1 8 3ZM11 18H13",
   online: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12H21M12 3C8.5 6 8.5 18 12 21M12 3C15.5 6 15.5 18 12 21",
   play: "M8 5L19 12L8 19Z",
+  // The tutorial: a signpost.
+  learn: "M12 21V4M12 5.5H18.5L20.5 8L18.5 10.5H12M12 12.5H5.5L3.5 15L5.5 17.5H12",
   person: "M12 4a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M5 20C5 16.5 8 14 12 14C16 14 19 16.5 19 20",
   computer: "M4 5H20V16H4ZM9 20H15M12 16V20",
   // In a game: the chat, a move taken back, giving up, another device, throwing the game away.
