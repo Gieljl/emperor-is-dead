@@ -3,7 +3,8 @@
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--night); color: var(--pale); font: 400 var(--text-m)/1.4 var(--font); -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
 /* On every page something dark sticks to the top, also where there is no bar: see index.html. */
-.top-edge { position: fixed; top: 0; left: 0; right: 0; z-index: -1; height: var(--gap-3); background-color: var(--night); pointer-events: none; }
+/* It lies over every page and every popup, since an iPhone asks what is on top there; it names its colour and paints nothing, so it covers nothing. */
+.top-edge { position: fixed; top: 0; left: 0; right: 0; z-index: var(--layer-edge); height: var(--gap-3); background-color: var(--night); -webkit-background-clip: text; background-clip: text; pointer-events: none; }
 h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 h1 { font: 600 var(--text-title)/1.05 var(--font); letter-spacing: 0.02em; }
@@ -322,11 +323,14 @@ button.tray-place[aria-pressed="true"] { border-style: solid; background: var(--
 .end { padding: var(--gap-2) 0; display: flex; flex-direction: column; gap: var(--gap-2); }
 
 /* Popups. */
-.backdrop { position: fixed; inset: 0; z-index: var(--layer-popup); background: rgba(8, 12, 16, 0.7); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: var(--gap-3); }
-.popup { width: min(100%, 26rem); max-height: calc(100dvh - 2 * var(--gap-3)); display: flex; flex-direction: column; background: var(--night-raised); border: 1px solid var(--line); box-shadow: var(--lifted); }
+/* A popup stays clear of the clock of a phone and of the line at its foot, so its cross is always in sight; what is too long for it scrolls inside it. */
+.backdrop { position: fixed; inset: 0; z-index: var(--layer-popup); background: rgba(8, 12, 16, 0.7); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: max(var(--gap-3), env(safe-area-inset-top)) max(var(--gap-3), env(safe-area-inset-right)) max(var(--gap-3), env(safe-area-inset-bottom)) max(var(--gap-3), env(safe-area-inset-left)); overscroll-behavior: contain; }
+.popup { width: min(100%, 26rem); max-height: 100%; display: flex; flex-direction: column; background: var(--night-raised); border: 1px solid var(--line); box-shadow: var(--lifted); }
 .popup-wide { width: min(100%, 40rem); }
-.popup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-3); padding: var(--gap-2) var(--gap-2) var(--gap-2) var(--gap-4); border-bottom: 1px solid var(--line); }
-.popup-body { padding: var(--gap-4); overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: var(--gap-3); }
+.popup-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--gap-3); padding: var(--gap-2) var(--gap-2) var(--gap-2) var(--gap-4); border-bottom: 1px solid var(--line); }
+.popup-body { flex: 1 1 auto; padding: var(--gap-4); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; min-height: 0; display: flex; flex-direction: column; gap: var(--gap-3); }
+/* What stands in a popup keeps its height: the popup scrolls, nothing in it is pressed flat. */
+.popup-body > * { flex-shrink: 0; }
 .menu { display: flex; flex-direction: column; gap: var(--gap-2); }
 .tally { display: flex; gap: var(--gap-5); font: 600 var(--text-xl)/1 var(--font); }
 .tally span { display: inline-flex; align-items: center; gap: var(--gap-1); }
