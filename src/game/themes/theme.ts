@@ -6,6 +6,10 @@ import { CardId, Faction, RegionId } from "../engine/data";
  * every theme plays by the same rules on the same borders.
  */
 export interface Theme {
+  /** What a device remembers of the choice (`settings.ts`). Never changed once out. */
+  id: string;
+  /** The world the map shows, which is also what the theme is called where the player chooses one. */
+  world: string;
   /** The name of the game. The only place in the code where it stands. */
   title: string;
   /** One line under the title. */

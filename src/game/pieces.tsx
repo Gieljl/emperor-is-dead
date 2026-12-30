@@ -146,6 +146,8 @@ const SIGNS = {
   // Settings: notifications, the Home Screen, what moves.
   bell: "M6 17V11a6 6 0 0 1 12 0V17M4 17.5H20M10 21H14",
   install: "M5 5H19V19H5ZM12 9V15M9 12H15",
+  // The theme: a world with its ring.
+  world: "M12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M6.7 14.6C4.4 16.2 3.2 17.5 3.6 18.1C4.3 19.2 9 17.4 14 14.4C19 11.4 22.6 8 21.9 6.9C21.5 6.3 19.8 6.6 17.4 7.7",
   motion: "M3 8H12M3 12H9M3 16H12M17 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8",
   link: "M10 14a4 4 0 0 0 5.7 0L19 10.7A4 4 0 0 0 13.3 5L12 6.3M14 10a4 4 0 0 0-5.7 0L5 13.3A4 4 0 0 0 10.7 19L12 17.7",
   pass: "M5 12H17M13 7L18 12L13 17M20 5V19",

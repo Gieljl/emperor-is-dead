@@ -28,7 +28,7 @@ const BUTTONS: [SignName, string, string][] = [
   ["home", "Homepage", "From the start of a game back to the homepage."],
   ["book", "Rulebook", "These rules."],
   ["learn", "Tutorial", "Two short lessons, played on the map itself."],
-  ["gear", "Settings", "Animations, your name online, notifications and the Home Screen."],
+  ["gear", "Settings", "The theme, animations, your name online, notifications and the Home Screen."],
   ["games", "In progress", "Your games on this device and online. A tap goes on with one."],
   ["device", "This device", "A new game here: against the computer, or with people who take turns."],
   ["online", "Online", "A new game with friends who get a link, or with anyone from the waiting room."],
@@ -61,7 +61,7 @@ export function Rulebook({ theme, first, onClose }: { theme: Theme; first?: Chap
         {at === "goal" && (
           <>
             <p>
-              Three factions fight over the eight regions of Arrakis: the {f[0]}, the {f[1]} and the {f[2]}. You do not lead one of them. You win by having the most followers at your court of the faction that ends up holding the most regions.
+              Three factions fight over the eight regions of {theme.world}: the {f[0]}, the {f[1]} and the {f[2]}. You do not lead one of them. You win by having the most followers at your court of the faction that ends up holding the most regions.
             </p>
             <p className="rules-pieces">
               {FACTIONS.map((x) => (
@@ -101,7 +101,7 @@ export function Rulebook({ theme, first, onClose }: { theme: Theme; first?: Chap
                 </li>
               ))}
             </ul>
-            <p>Nothing can be placed in or moved into a decided region. A Manoeuvre or Outmanoeuvre cannot simply undo the same card of the player before, unless another card was played in between.</p>
+            <p>Nothing can be placed in or moved into a decided region. A {theme.cards.manoeuvre.name} or {theme.cards.outmanoeuvre.name} cannot simply undo the same card of the player before, unless another card was played in between.</p>
           </>
         )}
         {at === "struggles" && (

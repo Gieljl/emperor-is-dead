@@ -109,13 +109,13 @@ const first: Lesson = {
     {
       k: "read",
       title: (t) => t.title,
-      text: says("Three powers fight over Arrakis. You lead none of them: you gather their followers at your court, and win with the power that comes out on top."),
+      text: (t) => `Three powers fight over ${t.world}. You lead none of them: you gather their followers at your court, and win with the power that comes out on top.`,
       figure: "powers",
     },
     {
       k: "read",
       title: says("The map"),
-      text: (t) => `Arrakis has eight regions, with followers of the three powers in them. Each power is at home in one: ${FACTIONS.map((f) => `the ${t.factions[f].name} in ${t.regions[HOME[f]]}`).join(", ")}.`,
+      text: (t) => `${t.world} has eight regions, with followers of the three powers in them. Each power is at home in one: ${FACTIONS.map((f) => `the ${t.factions[f].name} in ${t.regions[HOME[f]]}`).join(", ")}.`,
       spots: FACTIONS.map((f) => ({ k: "region", region: HOME[f] })),
     },
     {
@@ -127,7 +127,7 @@ const first: Lesson = {
     {
       k: "read",
       title: says("The goal"),
-      text: says("After the eighth struggle the power with the most regions rules Arrakis. The player with the most of its followers at court wins."),
+      text: (t) => `After the eighth struggle the power with the most regions rules ${t.world}. The player with the most of its followers at court wins.`,
     },
     {
       k: "read",
@@ -263,7 +263,7 @@ const end: Lesson = {
     {
       k: "read",
       title: says("The courts"),
-      text: (t) => `You have five ${t.factions.english.name} at court, the computer five ${t.factions.welsh.name}. You win if the ${t.factions.english.name} rule Arrakis, the computer if the ${t.factions.welsh.name} do.`,
+      text: (t) => `You have five ${t.factions.english.name} at court, the computer five ${t.factions.welsh.name}. You win if the ${t.factions.english.name} rule ${t.world}, the computer if the ${t.factions.welsh.name} do.`,
       spots: [
         { k: "court", seat: ME },
         { k: "court", seat: COMPUTER },
@@ -345,7 +345,7 @@ const end: Lesson = {
     {
       k: "read",
       title: says("A coronation"),
-      text: (t) => `Three regions each, and the ${t.factions.english.name} won the last struggle: they rule Arrakis. You have the most ${t.factions.english.name} at court, so you win.`,
+      text: (t) => `Three regions each, and the ${t.factions.english.name} won the last struggle: they rule ${t.world}. You have the most ${t.factions.english.name} at court, so you win.`,
     },
     {
       k: "read",

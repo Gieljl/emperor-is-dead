@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { Game } from "./Game";
 import { STORAGE_KEY } from "./saved";
-import { DUNE } from "./themes/dune";
+import { THEMES } from "./themes/themes";
 import { HISTORY_SHOWN, NEWS_TAG_NAME, RELEASES, Release, SEEN_KEY, latestReleases, markNewsSeen, newsOnOpening, unseenReleases } from "./whatsNew";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -57,7 +57,7 @@ describe("what's new", () => {
   });
 
   it("gives every line a tag with a name, and keeps the names of the theme out", () => {
-    const themed = [DUNE.title, ...Object.values(DUNE.factions).map((f) => f.name), ...Object.values(DUNE.regions), ...Object.values(DUNE.cards).map((c) => c.name)];
+    const themed = THEMES.flatMap((t) => [t.title, t.world, ...Object.values(t.factions).map((f) => f.name), ...Object.values(t.regions), ...Object.values(t.cards).map((c) => c.name)]);
     for (const r of RELEASES)
       for (const item of r.items) {
         expect(NEWS_TAG_NAME[item.tag]).toBeTruthy();
@@ -80,7 +80,7 @@ describe("what's new on screen", () => {
   const open = () => {
     box = document.body.appendChild(document.createElement("div"));
     const root = createRoot(box);
-    act(() => root.render(<Game theme={DUNE} />));
+    act(() => root.render(<Game />));
     close = () => (act(() => root.unmount()), box.remove());
   };
   afterEach(() => close());

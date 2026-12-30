@@ -25,6 +25,7 @@ import { WhatsNew } from "./WhatsNew";
 import { Release, latestReleases, markNewsSeen, newsOnOpening } from "./whatsNew";
 import { leaderText, promptText, resultText, struggleText } from "./text";
 import { Theme } from "./themes/theme";
+import { useTheme } from "./themes/themes";
 import { Guide } from "./tutorial/Guide";
 import { LESSONS, LESSON_IDS, LessonId, afterMove, goToStep, lessonOf, lessonsDone, markDone, playOn, startLesson, stepBefore, tapOf, wordsOf } from "./tutorial/lessons";
 import { Spotlight } from "./tutorial/Spotlight";
@@ -80,7 +81,11 @@ export interface Opening {
  * The whole game: the homepage, the start of every game, and the table. A game on this device is kept there.
  * The trial version gives `start`, a game to open instead (null for none), and keeps nothing.
  */
-export function Game({ theme, start, opening }: { theme: Theme; start?: Saved | null; opening?: Opening }) {
+export function Game({ start, opening }: { start?: Saved | null; opening?: Opening }) {
+  const theme = useTheme();
+  React.useEffect(() => {
+    document.title = theme.title;
+  }, [theme]);
   const keep = start === undefined;
   const [saved, setSaved] = React.useState<Saved | null>(() => (keep ? loadSaved() : start));
   const [popup, setPopup] = React.useState<null | "rules" | "settings" | "install" | "lessons">(opening?.popup ?? null);

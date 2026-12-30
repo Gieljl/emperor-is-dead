@@ -6,6 +6,7 @@
 //   &level=hard           the computer's level (easy, normal, hard)
 //   &seed=7               another game
 //   &proposals=look:plain,bold   several proposals with a choice above the game, see Proposals.tsx
+//   &theme=warden         the theme to open with, see themes/themes.ts; Settings changes it
 //   &view=mini            on a computer: at the size of a phone, see Views.tsx
 //
 // VITE_TRIAL holds the same for a build that has no address to read them from:
@@ -22,7 +23,7 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { LEVELS, Level } from "../src/game/ai/ai";
 import { Game } from "../src/game/Game";
-import { DUNE } from "../src/game/themes/dune";
+import { loadSettings, storeSettings } from "../src/game/settings";
 import { MOMENTS, OPENINGS } from "./moments";
 import { Proposals } from "./Proposals";
 import { Views } from "./Views";
@@ -37,9 +38,11 @@ const seed = Number(param("seed")) || 7;
 const at = param("at") ?? "middle";
 const moment = MOMENTS[at] ?? MOMENTS.middle;
 document.documentElement.dataset.trial = at;
+const theme = param("theme");
+if (theme) storeSettings({ ...loadSettings(), theme });
 const game = (
   <Proposals asked={param("proposals")} names={param("names")}>
-    <Game theme={DUNE} start={moment(level, seed)} opening={OPENINGS[at]} />
+    <Game start={moment(level, seed)} opening={OPENINGS[at]} />
   </Proposals>
 );
 createRoot(document.getElementById("root")!).render(

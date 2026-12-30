@@ -25,6 +25,8 @@ const support = (f: Faction) => ({
 
 /** The Emperor is Dead: three powers on Arrakis fight over the empty throne. */
 export const DUNE: Theme = {
+  id: "dune",
+  world: "Arrakis",
   title: "The Emperor is Dead",
   tagline: "Three powers, one empty throne, and a desert that keeps score.",
   regions,

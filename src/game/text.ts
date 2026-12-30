@@ -61,7 +61,7 @@ export function resultText(theme: Theme, names: string[], s: GameState, result: 
     return `${lead} The complete sets are tied and nobody played a card: ${who} share the win.`;
   }
   const [first, second] = result.ranking!.map((f) => theme.factions[f].name);
-  const lead = `The ${first} hold Arrakis.`;
+  const lead = `The ${first} hold ${theme.world}.`;
   const crowned = team ? `${who} take ${theme.throne}` : `${who} ${result.winners.length > 1 ? "take" : "takes"} ${theme.throne}`;
   if (result.decidedBy === "followers") return `${lead} ${crowned}, with the most ${first} at court.`;
   if (result.decidedBy === "secondFaction") return `${lead} The ${first} at court are tied: ${crowned}, with the most ${second}.`;

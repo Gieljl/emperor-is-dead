@@ -5,7 +5,6 @@ import { Match, MatchError, createMatch, invitePreview, joinMatch, openSeat, pla
 import { board, postingOf } from "../../server/src/waitingRoom";
 import { Game, pace } from "./Game";
 import { LIST_KEY, OnlineEntry, gameInAddress, inviteInAddress, retryAfter, seatInAddress, timeLeft } from "./online";
-import { DUNE } from "./themes/dune";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class {
@@ -146,7 +145,7 @@ const click = (el: Element | null | undefined) => act(async () => el!.dispatchEv
 const open = async () => {
   box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
-  await act(async () => root.render(<Game theme={DUNE} />));
+  await act(async () => root.render(<Game />));
   // From the homepage to where games start, unless the address opened a game.
   if ($("[data-play]")) await click($("[data-play]"));
   return () => act(() => root.unmount());

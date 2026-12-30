@@ -27,7 +27,7 @@ const click = (el: Element | null | undefined) => act(() => el!.dispatchEvent(ne
 const open = () => {
   box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
-  act(() => root.render(<Game theme={DUNE} />));
+  act(() => root.render(<Game />));
   // From the homepage: on with the game that is kept, or to where a new one starts.
   const way = $("[data-continue]") ?? $("[data-play]");
   if (way) click(way);

@@ -2,7 +2,7 @@
 
 - The rules live only in `src/game/engine/`, as pure functions. The screen, the server and the computer choose from `effectsOf`; none of them works out a rule itself.
 - Every rule and every special case has a test. A new answer to something the rulebook leaves open also goes in the list in `README.md`.
-- The name of the game and of everything in it stands only in the theme (`src/game/themes/`). The rules keep their own ids.
+- The name of the game and of everything in it stands only in the theme (`src/game/themes/`). The rules keep their own ids. There is more than one theme (`themes.ts`), chosen in Settings: a sentence on screen takes every name from the theme it is given, the world's too.
 - This repository is public. Never add the publisher's rulebook, its text or its art, nor pictures or logos from the Dune films, games or books: drawings and wording are our own.
 - No emoji on the screen: signs are drawn (`pieces.tsx`). Colours and sizes have a name in `src/style/tokens.css`.
 - A change to the screen is played in Chrome before it ships: `yarn build && yarn test:browser --shots`, and look at `shots/`. It must fit a phone of 320 px wide, a phone on its side and a computer.
