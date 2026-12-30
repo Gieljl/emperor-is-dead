@@ -11,11 +11,18 @@ export type Level = (typeof LEVELS)[number];
 interface Taste {
   /** How much chance there is in what it picks: 0 always takes the best. */
   noise: number;
+  /** Whether chance also has it play a card where a pass is as good. */
+  whim: boolean;
   /**
    * What a card in hand is worth above the follower it will summon: the freedom to answer
    * later. The higher, the more patiently it passes and keeps cards for later struggles.
    */
   card: number;
+  /**
+   * How much more each further card kept back is worth. Without it a player answers card
+   * with card until its hand is gone in the first struggle, or keeps them all to the last.
+   */
+  pace: number;
   /** Whether it thinks about the invasion at all. */
   invasion: boolean;
   /** How much it goes by how the game would end if nobody played another card (0 to 1). */
@@ -23,9 +30,9 @@ interface Taste {
 }
 
 const TASTE: Record<Level, Taste> = {
-  easy: { noise: 0.9, card: 0.5, invasion: false, settle: 0 },
-  normal: { noise: 0.3, card: 0.9, invasion: true, settle: 0.7 },
-  hard: { noise: 0, card: 0.5, invasion: true, settle: 1 },
+  easy: { noise: 0.9, whim: false, card: 0.5, pace: 0.5, invasion: false, settle: 0 },
+  normal: { noise: 0.3, whim: true, card: 0.9, pace: 0.5, invasion: true, settle: 0.7 },
+  hard: { noise: 0, whim: false, card: 0.5, pace: 0.5, invasion: true, settle: 1 },
 };
 
 const clip = (x: number, to = 3) => Math.max(-to, Math.min(to, x));
@@ -97,21 +104,37 @@ export function valueOf(s: GameState, seat: Seat, taste: Taste = TASTE.hard): nu
   const invasion = taste.invasion ? Math.min(0.95, (unstable / 3) ** 2) : 0;
 
   const guess = (1 - invasion) * crown + invasion * clip(sets(mine) - theirs);
-  const value = taste.settle ? (1 - taste.settle) * guess + taste.settle * settled(s, mine, others) : guess;
+  // How the game would end as the board stands says little while most struggles are still
+  // to come: every card changes it, and whoever goes by it answers card with card until the
+  // hand is gone. So it counts for more the further the game is.
+  const settle = taste.settle * (s.struggle / (s.order.length - 1));
+  const value = settle ? (1 - settle) * guess + settle * settled(s, mine, others) : guess;
   // Every card is a follower still to come, for whoever holds it, so playing one early gains
   // nothing by itself. A card kept for a later struggle is worth more than that: the last
   // word there. But only one card for each struggle still to come: more than that is better
-  // played now.
+  // played now. And the fewer cards are left for those struggles, the more each is worth,
+  // so that a hand lasts the game.
   const later = s.order.length - 1 - s.struggle;
-  const held = (seats: Seat[]) => seats.reduce((n, i) => n + Math.min(s.players[i].hand.length, later) * (1 + taste.card) + Math.max(0, s.players[i].hand.length - later) * 0.9, 0);
+  const worth = (hand: number) => {
+    let sum = Math.max(0, hand - later) * 0.9;
+    for (let k = 1; k <= Math.min(hand, later); k++) sum += 1 + taste.card * (1 + taste.pace * (later - k));
+    return sum;
+  };
+  const held = (seats: Seat[]) => seats.reduce((n, i) => n + worth(s.players[i].hand.length), 0);
   return value + held(mine) - held(others) / (teams.length - 1);
 }
 
 /** Every move the seat to play can make, with how the board looks to it afterwards, the best first. */
-function movesOf(s: GameState, taste: Taste, noise: () => number): { move: Move; value: number }[] {
+function movesOf(s: GameState, taste: Taste, noise: () => number): { move: Move; value: number; luck: number }[] {
   const seat = s.turn;
   const pass: Move = { t: "pass", seat };
-  const found: { move: Move; value: number }[] = [{ move: pass, value: valueOf(applyMove(s, pass), seat, taste) + noise() }];
+  const found: { move: Move; value: number; luck: number }[] = [];
+  /** `luck` is the chance in a value: taken off, it is how the board really looks. */
+  const add = (move: Move, after: GameState) => {
+    const luck = noise();
+    found.push({ move, value: valueOf(after, seat, taste) + luck, luck });
+  };
+  add(pass, applyMove(s, pass));
   for (const card of new Set<CardId>(s.players[seat].hand)) {
     for (const effect of effectsOf(s, seat, card)) {
       const after = afterEffect(s, effect);
@@ -120,7 +143,7 @@ function movesOf(s: GameState, taste: Taste, noise: () => number): { move: Move;
       for (const summon of summons.length ? summons : [null]) {
         // The follower is taken and put back, rather than a copy of the board made for each.
         if (summon) (after.regions[summon.region].followers[summon.faction] -= 1), (after.players[seat].court[summon.faction] += 1);
-        found.push({ move: { t: "play", seat, card, effect, summon }, value: valueOf(after, seat, taste) + noise() });
+        add({ t: "play", seat, card, effect, summon }, after);
         if (summon) (after.regions[summon.region].followers[summon.faction] += 1), (after.players[seat].court[summon.faction] -= 1);
       }
     }
@@ -138,7 +161,15 @@ export function chooseMove(s: GameState, level: Level, random: () => number = Ma
   // Two draws make a bell-shaped chance, so a weak level errs a little often and badly now and then.
   const noise = () => (taste.noise ? (random() + random() - 1) * 2 * taste.noise : 0);
   const moves = movesOf(s, taste, noise);
-  if (level !== "hard") return moves[0].move;
+  if (level !== "hard") {
+    if (taste.whim) return moves[0].move;
+    // Among so many cards to play there is always one that chance makes look good, so a
+    // level that errs much would play its whole hand at once. Chance picks which card,
+    // and whether to play it at all is weighed once against a pass.
+    const play = moves.find((m) => m.move.t === "play");
+    const pass = moves.find((m) => m.move.t === "pass")!;
+    return play && play.value - play.luck + noise() > pass.value - pass.luck ? play.move : pass.move;
+  }
 
   // The hard level also looks at the answer: for each of its best moves, what the next
   // player would do, and how the board looks after that.

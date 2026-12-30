@@ -8,7 +8,7 @@ This is a fan's project. It is not an official edition, and it is not affiliated
 
 The game is played by 2 to 4 players on one device: people passing it round, the computer, or both. Two to four can also play online, each on their own device (see Online).
 
-The computer (`src/game/ai/ai.ts`) has three levels. It takes every move the rules allow and plays the one that leaves the board it likes best; the hard level goes by how the game would end if nobody played another card, and also looks at the next player's answer. A card in hand counts as the follower it will summon and a little more, for one card per struggle still to come, so the computer keeps cards for later struggles. In 30 games for two, hard beat normal 26 times and normal beat easy 27 times. After the first struggle hard still held about 7 of its 8 cards, normal 4 and easy 2.
+The computer (`src/game/ai/ai.ts`) has three levels. It takes every move the rules allow and plays the one that leaves the board it likes best; the hard level goes by how the game would end if nobody played another card, and also looks at the next player's answer. A card in hand counts as the follower it will summon and a little more, for one card per struggle still to come, and for more the fewer cards are left for those struggles. How the game would end as the board stands counts for little at the start and for more with every struggle. So the computer neither answers card with card until its hand is gone, nor keeps every card to the end: in games of a level against itself for two, it played one or two cards in the first struggle and about one in each after it, and hard kept two or three for the last. In games for two, hard beat normal 33 times in 40 and normal beat easy 77 times in 100.
 
 ```sh
 yarn install
