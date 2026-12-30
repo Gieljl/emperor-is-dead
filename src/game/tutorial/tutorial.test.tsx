@@ -4,7 +4,6 @@ import { createRoot } from "react-dom/client";
 import { tempo } from "../Board";
 import { Game, pace } from "../Game";
 import { STORAGE_KEY, Saved, replay } from "../saved";
-import { DUNE } from "../themes/dune";
 import { LESSONS, LESSONS_VERSION, lessonsDone } from "./lessons";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,7 +20,7 @@ const click = (el: Element | null | undefined) => act(() => el!.dispatchEvent(ne
 const open = () => {
   box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
-  act(() => root.render(<Game theme={DUNE} />));
+  act(() => root.render(<Game />));
   return () => act(() => (root.unmount(), box.remove()));
 };
 const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!) as Saved;

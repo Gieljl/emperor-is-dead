@@ -4,6 +4,7 @@ import { Modal } from "./Modal";
 import { PushState, disablePush, enablePush, onlineAvailable, playerName, pushState, storePlayerName, testPush } from "./online";
 import { Sign, SignName } from "./pieces";
 import { loadSettings, storeSettings } from "./settings";
+import { THEMES, themeOf } from "./themes/themes";
 
 /** A setting: its sign and name on the left and the choice on the right, with one sentence where the name does not say enough. */
 function Setting({ sign, name, note, children }: { sign: SignName; name: string; note?: string | null; children: React.ReactNode }) {
@@ -82,6 +83,18 @@ export function Settings({ onInstall, onNews, onClose }: { onInstall: () => void
                 {on ? "On" : "Off"}
               </button>
             ))}
+          </div>
+        </Setting>
+        <Setting sign="world" name="Theme" note="What the game and everything in it is called. The rules are the same.">
+          <div className="seg seg-small" role="radiogroup" aria-label="Theme">
+            {THEMES.map((t) => {
+              const on = themeOf(settings.theme) === t;
+              return (
+                <button key={t.id} role="radio" aria-checked={on} className={on ? "seg-on" : ""} onClick={() => set({ ...settings, theme: t.id })} data-theme={t.id}>
+                  {t.world}
+                </button>
+              );
+            })}
           </div>
         </Setting>
         {onlineAvailable() && (

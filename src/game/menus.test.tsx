@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Game } from "./Game";
 import { SIGN_NAMES } from "./pieces";
 import { STORAGE_KEY } from "./saved";
-import { DUNE } from "./themes/dune";
+import { THEMES } from "./themes/themes";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class {
@@ -21,7 +21,7 @@ const click = (el: Element | null | undefined) => act(() => el!.dispatchEvent(ne
 const open = () => {
   box = document.body.appendChild(document.createElement("div"));
   const root = createRoot(box);
-  act(() => root.render(<Game theme={DUNE} />));
+  act(() => root.render(<Game />));
   return () => (act(() => root.unmount()), box.remove());
 };
 const GOING = { v: 1, names: ["Ada", "Computer"], computers: [null, "normal"], seed: 1, moves: [] };
@@ -81,7 +81,7 @@ describe("the menus", () => {
 
   it("has the rulebook in chapters and Settings behind their buttons, at the start and in a game", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(GOING));
-    const close = open();
+    let close = open();
     click($("[data-rules]"));
     const chapters = all("[data-chapter]");
     expect(chapters.length).toBeGreaterThan(4);
@@ -99,6 +99,24 @@ describe("the menus", () => {
     click($("[data-animations=on]"));
     expect(document.documentElement.dataset.still).toBeUndefined();
     click($("[aria-label=Close]"));
+    // The theme: another name for the game and everything in it, at once and after the page is loaded again.
+    const [first, second] = THEMES;
+    expect($("h1")!.textContent).toBe(first.title);
+    click($("[data-settings]"));
+    expect($(`[data-theme=${first.id}]`)!.getAttribute("aria-checked")).toBe("true");
+    click($(`[data-theme=${second.id}]`));
+    click($("[aria-label=Close]"));
+    expect($("h1")!.textContent).toBe(second.title);
+    expect(document.title).toBe(second.title);
+    expect(box.textContent).toContain(second.regions.moray);
+    expect(box.textContent).not.toContain(first.world);
+    close();
+    close = open();
+    expect($("h1")!.textContent).toBe(second.title);
+    click($("[data-settings]"));
+    click($(`[data-theme=${first.id}]`));
+    click($("[aria-label=Close]"));
+    expect($("h1")!.textContent).toBe(first.title);
     click($("[data-continue]"));
     click($("[data-menu]"));
     click($("[data-menu-items] [data-settings]"));

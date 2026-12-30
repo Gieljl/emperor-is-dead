@@ -34,6 +34,14 @@ export interface NewsItem {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-30",
+    title: "A second theme",
+    date: "30 December 2026",
+    items: [
+      { tag: "new", text: "A choice of theme in Settings: the same game on another world, with its own names for the regions, the factions and the cards. A game that is going on takes the new names at once." },
+    ],
+  },
+  {
     id: "2026-12-29",
     title: "A tutorial",
     date: "29 December 2026",

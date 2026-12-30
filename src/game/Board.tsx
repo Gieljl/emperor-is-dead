@@ -194,7 +194,7 @@ export function Board({ theme, state, choices, chosen, onPick, seat, back }: Pro
     <div className="board-box">
     {/* The land is a drawing of its own under the pieces: what moves on the map does not have it drawn again. */}
     <svg className="board-ground" viewBox={box} aria-hidden="true" dangerouslySetInnerHTML={ground} />
-    <svg className="board" data-near={near ?? undefined} ref={svg} viewBox={box} role="img" aria-label="The map of Arrakis">
+    <svg className="board" data-near={near ?? undefined} ref={svg} viewBox={box} role="img" aria-label={`The map of ${theme.world}`}>
       <defs>
         {REGIONS.map((r) => (
           <clipPath key={r} id={`within-${r}`}>

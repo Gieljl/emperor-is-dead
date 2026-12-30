@@ -75,7 +75,7 @@ export function Home({ theme, going, onPlay, onContinue, onLearn, onLessons, onR
       </nav>
       <section className="home-brief" aria-label="The game in brief">
         <p>
-          Three factions fight over the eight regions of Arrakis. You lead none of them: you win with the most followers at your court of the faction that ends up holding the most regions.
+          Three factions fight over the eight regions of {theme.world}. You lead none of them: you win with the most followers at your court of the faction that ends up holding the most regions.
         </p>
         <p className="rules-pieces">
           {FACTIONS.map((f) => (
