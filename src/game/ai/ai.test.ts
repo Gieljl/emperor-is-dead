@@ -28,9 +28,32 @@ describe("the computer", () => {
     }
   }, 120_000);
 
+  // Two computers once played nearly every card in the first struggle and passed for the rest
+  // of the game, and at the hard level both passed until the last two struggles.
+  it.each([
+    ["easy", 10],
+    ["normal", 10],
+    ["hard", 3],
+  ] as const)("spreads its cards over the game at the %s level", (level, games) => {
+    const played = Array<number>(8).fill(0);
+    for (let g = 0; g < games; g++) {
+      const random = makeRng(300 + g);
+      let s = newGame(2, g + 1, g % 2);
+      while (!s.result) {
+        const move = chooseMove(s, level, random);
+        if (move.t === "play") played[s.struggle] += 1;
+        s = applyMove(s, move);
+      }
+    }
+    const all = played.reduce((a, b) => a + b, 0);
+    expect(all).toBeGreaterThan(games * 8);
+    expect(played[0]).toBeLessThan(all * 0.45);
+    expect(played[6] + played[7]).toBeLessThan(all * 0.6);
+  }, 120_000);
+
   it("plays better at a higher level", () => {
-    const [normal, easy] = match("normal", "easy", 20);
-    expect(normal).toBeGreaterThan(easy + 5);
+    const [normal, easy] = match("normal", "easy", 60);
+    expect(normal).toBeGreaterThan(easy + 15);
     const [hard, other] = match("hard", "normal", 6);
     expect(hard).toBeGreaterThan(other + 2);
   }, 120_000);
